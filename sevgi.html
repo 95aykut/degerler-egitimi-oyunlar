@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sevgi: Barış Manço</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    overflow: hidden;
+    /* Barış Manço'nun renkli dünyasına uygun pembe-mor geçiş */
+    background: linear-gradient(180deg, #f8bbd0 0%, #ce93d8 100%);
+    font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    touch-action: none; /* Mobilde kaydırmayı engelle */
+  }
+
+  /* OYUN KUTUSU */
+  #game-stage {
+    position: relative;
+    width: 600px;
+    height: 100vh;
+    max-height: 800px;
+    background: rgba(255, 255, 255, 0.4);
+    border-left: 5px solid white;
+    border-right: 5px solid white;
+    box-shadow: 0 0 50px rgba(0,0,0,0.2);
+    overflow: hidden;
+    cursor: none; /* Oyun sırasında mouse imlecini gizle */
+  }
+
+  /* SKOR TABLOSU */
+  #hud {
+    position: absolute;
+    top: 10px;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    font-size: 24px;
+    font-weight: bold;
+    color: #880e4f;
+    text-shadow: 2px 2px 0px white;
+    z-index: 10;
+  }
+
+  /* OYUNCU (Barış Manço Temsili) */
+  #player {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 80px;
+    width: 80px;
+    height: 80px;
+    text-align: center;
+    line-height: 80px;
+    z-index: 5;
+    transition: transform 0.1s;
+    filter: drop-shadow(0 10px 10px rgba(0,0,0,0.3));
+  }
+  
+  /* DÜŞEN NESNELER */
+  .item {
+    position: absolute;
+    font-size: 40px;
+    top: -50px;
+    animation: spin 3s infinite linear;
+  }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+  /* CAN GÖSTERGESİ */
+  .life { color: red; }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(142, 36, 170, 0.95);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    color: white; z-index: 20; text-align: center;
+    cursor: default;
+  }
+  h1 { font-size: 50px; margin: 0; text-shadow: 3px 3px 0 #ffeb3b; color: #fff; }
+  p { font-size: 20px; max-width: 80%; line-height: 1.6; }
+  
+  .btn {
+    background: #ffeb3b; color: #880e4f; border: none; padding: 15px 50px;
+    font-size: 24px; font-weight: bold; border-radius: 50px; cursor: pointer;
+    margin-top: 20px; box-shadow: 0 5px 0 #fbc02d; transition: transform 0.1s;
+  }
+  .btn:active { transform: translateY(5px); box-shadow: none; }
+
+  /* BONUS EFEKTİ */
+  .pop { animation: popAnim 0.3s forwards; }
+  @keyframes popAnim { 0% { transform: scale(1); } 50% { transform: scale(1.5); } 100% { transform: scale(0); } }
+
+  /* MOBİL KONTROL İÇİN ALT BAR (Gerekirse) */
+  #mobile-controls {
+    display: none; /* Mouse ile oynanacağı için gizli */
+  }
+
+</style>
+</head>
+<body>
+
+<div id="game-stage">
+  <div id="hud">
+    <span>❤️ Can: <span id="lives">3</span></span>
+    <span>🏆 Puan: <span id="score">0</span></span>
+    <span>🌟 Seviye: <span id="level">1</span></span>
+  </div>
+
+  <div id="player">👨🏻‍🎤</div>
+
+  <div id="overlay">
+    <h1>SEVGİ YAĞMURU</h1>
+    <p><b>Barış Manço der ki:</b><br>"İnsanın öğrenmesi gereken ilk dil, tatlı dildir."</p>
+    <p>
+      Mouse'u (veya parmağını) sağa sola hareket ettir.<br>
+      ❤️ <b>Kalpleri</b> ve 🎵 <b>Notaları</b> topla.<br>
+      ⚡ <b>Kötü sözlerden</b> (Şimşek) kaç!
+    </p>
+    <button class="btn" onclick="startGame()">🎶 Başla</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES SİSTEMİ (Barış Manço ruhuna uygun) */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+
+    const now = audioCtx.currentTime;
+
+    if (type === 'good') { // Kalp/Nota (Tatlı zil sesi)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(500, now);
+      osc.frequency.exponentialRampToValueAtTime(1000, now + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    } 
+    else if (type === 'bonus') { // Domates Biber Patlıcan (Komik ses)
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.linearRampToValueAtTime(600, now + 0.1);
+      osc.frequency.linearRampToValueAtTime(300, now + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+      osc.start(); setTimeout(() => osc.stop(), 400);
+    }
+    else if (type === 'bad') { // Şimşek (Kalın ses)
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(100, now);
+      osc.frequency.linearRampToValueAtTime(50, now + 0.3);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    }
+    else if (type === 'levelup') { // Seviye atlama (Fanfar)
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.1); // Do#
+      osc.frequency.setValueAtTime(659, now + 0.2); // Mi
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+      osc.start(); setTimeout(() => osc.stop(), 600);
+    }
+  }
+
+  /* 🕹️ OYUN DEĞİŞKENLERİ */
+  const stage = document.getElementById('game-stage');
+  const player = document.getElementById('player');
+  const scoreEl = document.getElementById('score');
+  const livesEl = document.getElementById('lives');
+  const levelEl = document.getElementById('level');
+  const overlay = document.getElementById('overlay');
+
+  let gameActive = false;
+  let score = 0;
+  let lives = 3;
+  let level = 1;
+  let speed = 3; // Düşme hızı
+  let spawnRate = 1000; // Eşya oluşma sıklığı (ms)
+  let spawnTimer;
+  let moveInterval;
+
+  /* 🎮 BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    gameActive = true;
+    score = 0;
+    lives = 3;
+    level = 1;
+    speed = 3;
+    spawnRate = 1000;
+    
+    // Temizlik
+    document.querySelectorAll('.item').forEach(i => i.remove());
+    updateHUD();
+
+    // Döngüleri Başlat
+    gameLoop();
+    spawnLoop();
+  }
+
+  /* 🖱️ OYUNCU HAREKETİ (Mouse/Touch Takibi) */
+  stage.addEventListener('mousemove', (e) => {
+    if (!gameActive) return;
+    movePlayer(e.clientX);
+  });
+  
+  stage.addEventListener('touchmove', (e) => {
+    if (!gameActive) return;
+    movePlayer(e.touches[0].clientX);
+  });
+
+  function movePlayer(clientX) {
+    const stageRect = stage.getBoundingClientRect();
+    let x = clientX - stageRect.left; // Sahne içi X
+    
+    // Sınırlar
+    if (x < 40) x = 40;
+    if (x > stageRect.width - 40) x = stageRect.width - 40;
+    
+    player.style.left = x + 'px';
+  }
+
+  /* 📦 EŞYA OLUŞTURMA (Spawner) */
+  function spawnLoop() {
+    if (!gameActive) return;
+
+    createItem();
+    
+    // Seviyeye göre hızlanarak tekrar çağır
+    let nextSpawn = Math.max(300, spawnRate - (level * 50));
+    spawnTimer = setTimeout(spawnLoop, nextSpawn);
+  }
+
+  function createItem() {
+    const item = document.createElement('div');
+    item.classList.add('item');
+    
+    // Rastgelelik: %70 İyi, %30 Kötü
+    const rand = Math.random();
+    let type = 'good';
+    
+    if (rand < 0.6) {
+      item.innerText = ['❤️', '🎵', '💖', '🎶'][Math.floor(Math.random()*4)];
+      item.dataset.type = 'good';
+    } else if (rand < 0.8) {
+      // Bonus (Barış Manço sebzeleri)
+      item.innerText = ['🍅', '🌶️', '🍆'][Math.floor(Math.random()*3)];
+      item.dataset.type = 'bonus';
+      item.style.fontSize = '50px'; // Bonuslar büyük
+    } else {
+      item.innerText = ['⚡', '🌩️', '😡', '👎'][Math.floor(Math.random()*4)];
+      item.dataset.type = 'bad';
+    }
+
+    // Rastgele X pozisyonu
+    const stageWidth = stage.offsetWidth;
+    const startX = Math.random() * (stageWidth - 60);
+    item.style.left = startX + 'px';
+    
+    stage.appendChild(item);
+    moveItem(item);
+  }
+
+  /* ⬇️ EŞYA HAREKETİ VE ÇARPIŞMA */
+  function moveItem(item) {
+    let top = -50;
+    const fall = setInterval(() => {
+      if (!gameActive) { clearInterval(fall); return; }
+      
+      top += speed + (level * 0.5); // Seviye arttıkça hızlanır
+      item.style.top = top + 'px';
+
+      // ÇARPIŞMA KONTROLÜ
+      const pRect = player.getBoundingClientRect();
+      const iRect = item.getBoundingClientRect();
+
+      // Basit AABB çarpışma
+      if (
+        pRect.left < iRect.right &&
+        pRect.right > iRect.left &&
+        pRect.top < iRect.bottom &&
+        pRect.bottom > iRect.top
+      ) {
+        // Çarpışma oldu!
+        clearInterval(fall);
+        hit(item);
+      }
+
+      // Sahne dışına çıktı mı?
+      if (top > stage.offsetHeight) {
+        clearInterval(fall);
+        item.remove();
+      }
+
+    }, 20);
+  }
+
+  /* 💥 ETKİLEŞİM SONUCU */
+  function hit(item) {
+    const type = item.dataset.type;
+    
+    if (type === 'good') {
+      score += 10;
+      playSound('good');
+      item.classList.add('pop'); // Görsel efekt
+    } else if (type === 'bonus') {
+      score += 50; // Bonus puan
+      playSound('bonus');
+      // Bonus efekti: Yazı çıkar
+      showFloatingText(item.style.left, item.style.top, "+50");
+    } else {
+      lives--;
+      playSound('bad');
+      // Oyuncu titrer
+      player.style.transform = "translateX(-50%) rotate(20deg)";
+      setTimeout(() => player.style.transform = "translateX(-50%) rotate(0deg)", 100);
+    }
+    
+    item.remove();
+    updateHUD();
+    checkLevelUp();
+    
+    if (lives <= 0) gameOver();
+  }
+
+  function checkLevelUp() {
+    // Her 200 puanda seviye atla
+    if (score > 0 && Math.floor(score / 200) + 1 > level) {
+      level++;
+      playSound('levelup');
+      showFloatingText("50%", "50%", "SEVİYE " + level + "!");
+      // Hızlandırma mantığı spawnLoop içinde var
+    }
+  }
+
+  function showFloatingText(x, y, text) {
+    const el = document.createElement('div');
+    el.innerText = text;
+    el.style.position = 'absolute';
+    el.style.left = x;
+    el.style.top = y;
+    el.style.fontSize = '40px';
+    el.style.fontWeight = 'bold';
+    el.style.color = '#ffeb3b';
+    el.style.textShadow = '2px 2px 0 #000';
+    el.style.pointerEvents = 'none';
+    el.style.transition = 'all 1s';
+    stage.appendChild(el);
+    
+    setTimeout(() => {
+      el.style.top = (parseInt(y) - 100) + 'px';
+      el.style.opacity = 0;
+    }, 50);
+    setTimeout(() => el.remove(), 1000);
+  }
+
+  function updateHUD() {
+    scoreEl.innerText = score;
+    livesEl.innerText = '❤️'.repeat(lives); // Kalp emojisiyle can göster
+    levelEl.innerText = level;
+  }
+
+  /* 🏁 OYUN BİTİŞİ */
+  function gameOver() {
+    gameActive = false;
+    clearTimeout(spawnTimer);
+    
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1>OYUN BİTTİ</h1>
+      <p>Sevgi puanın: <b>${score}</b></p>
+      <p>"Barış Manço der ki:<br>Sevgi paylaştıkça çoğalır."</p>
+      <button class="btn" onclick="startGame()">♻️ Tekrar Oyna</button>
+    `;
+  }
+  
+  // Ana döngü (Görsel güncellemeler gerekirse buraya)
+  function gameLoop() {
+    if(gameActive) requestAnimationFrame(gameLoop);
+  }
+
+</script>
+
+</body>
+</html>

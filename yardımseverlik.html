@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yardımseverlik: Biruni</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    /* Doğal, otantik eczane renkleri */
+    background: radial-gradient(circle, #f0f4c3 0%, #c5e1a5 100%);
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    user-select: none;
+  }
+
+  /* OYUN KUTUSU */
+  #game-box {
+    width: 600px;
+    height: 600px;
+    background: #fff9c4; /* Parşömen rengi */
+    border: 8px solid #5d4037; /* Ahşap çerçeve */
+    border-radius: 15px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ÜST BİLGİ (HUD) */
+  #hud {
+    background: #5d4037;
+    color: #fff;
+    padding: 10px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 20px;
+    font-weight: bold;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+  }
+
+  /* OYUN SAHNESİ */
+  #scene {
+    flex: 1;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-image: repeating-linear-gradient(45deg, #fff9c4 25%, transparent 25%, transparent 75%, #fff9c4 75%, #fff9c4), repeating-linear-gradient(45deg, #fff9c4 25%, #fff9c4 25%, #fff9c4 75%, #fff9c4 75%, #fff9c4);
+    background-position: 0 0, 10px 10px;
+    background-size: 20px 20px;
+  }
+
+  /* HASTA KARAKTERİ */
+  .patient-container {
+    text-align: center;
+    animation: slideIn 0.5s ease-out;
+  }
+  @keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  
+  .bubble {
+    background: white;
+    border: 3px solid #333;
+    border-radius: 20px;
+    padding: 15px;
+    font-size: 40px;
+    display: inline-block;
+    margin-bottom: 10px;
+    position: relative;
+    box-shadow: 5px 5px 0 rgba(0,0,0,0.1);
+  }
+  .bubble::after {
+    content: ''; position: absolute; bottom: -10px; left: 50%;
+    border-width: 10px 10px 0; border-style: solid; border-color: #333 transparent;
+    transform: translateX(-50%);
+  }
+
+  .face { font-size: 100px; transition: transform 0.2s; }
+
+  /* TEZGAH (BUTONLAR) */
+  #counter {
+    background: #795548;
+    padding: 20px;
+    display: flex;
+    justify-content: space-around;
+    border-top: 5px solid #4e342e;
+  }
+
+  .cure-btn {
+    width: 80px;
+    height: 80px;
+    background: #dcedc8;
+    border: 3px solid #33691e;
+    border-radius: 15px;
+    font-size: 40px;
+    cursor: pointer;
+    transition: all 0.1s;
+    box-shadow: 0 5px 0 #33691e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .cure-btn:active { transform: translateY(5px); box-shadow: none; }
+  .cure-btn:hover { background: #c5e1a5; }
+
+  /* ZAMAN BARI */
+  #timer-bar {
+    height: 10px;
+    background: #ddd;
+    width: 100%;
+  }
+  #time-left {
+    height: 100%;
+    background: #ff9800;
+    width: 100%;
+    transition: width 0.1s linear;
+  }
+
+  /* AÇILIŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(62, 39, 35, 0.95);
+    color: white; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center;
+    z-index: 10;
+  }
+  h1 { color: #dcedc8; font-size: 36px; margin: 0; }
+  p { font-size: 18px; max-width: 80%; line-height: 1.5; color: #f1f8e9; }
+  .btn {
+    background: #8bc34a; color: #33691e; padding: 15px 40px; font-size: 22px;
+    border: none; border-radius: 50px; cursor: pointer; margin-top: 20px;
+    font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+  }
+  .btn:hover { background: #7cb342; transform: scale(1.05); }
+
+  /* EFEKTLER */
+  .correct { animation: bounce 0.5s; color: green; }
+  .wrong { animation: shake 0.5s; color: red; }
+  @keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+</style>
+</head>
+<body>
+
+<div id="game-box">
+  <div id="hud">
+    <span>💊 Şifa Puanı: <span id="score">0</span></span>
+    <span>📜 Seviye: <span id="level">1</span></span>
+  </div>
+  
+  <div id="timer-bar"><div id="time-left"></div></div>
+
+  <div id="scene">
+    <div id="patient-area"></div>
+  </div>
+
+  <div id="counter">
+    </div>
+
+  <div id="overlay">
+    <h1>BİRUNİ'NİN ECZANESİ</h1>
+    <p><b>Biruni der ki:</b><br>"Bilimin amacı insanlığa hizmet etmektir."</p>
+    <p style="margin-top:20px; font-size:16px;">
+      Gelen hastaların derdine uygun ilacı seç.<br>
+      🔥 Ateşe -> ❄️ Buz<br>
+      🤕 Yaraya -> 🌿 Ot<br>
+      🤢 Mideye -> 🍋 Limon
+    </p>
+    <button class="btn" onclick="startGame()">Şifa Dağıt</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES EFEKTLERİ */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'correct') { // Başarılı (Ding)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, now); // C5
+      osc.frequency.exponentialRampToValueAtTime(1046.50, now + 0.1); // C6
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    } 
+    else if (type === 'wrong') { // Hatalı (Buzzer)
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(100, now);
+      osc.frequency.linearRampToValueAtTime(50, now + 0.3);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    }
+    else if (type === 'slide') { // Hasta gelirken (Hışırtı)
+      const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseBuffer.length; i++) output[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.connect(gain);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      src.start();
+    }
+  }
+
+  /* 🏥 OYUN VERİLERİ */
+  const ailments = [
+    { id: 'fever', icon: '🔥', cure: 'ice', face: '🥵' },
+    { id: 'wound', icon: '🤕', cure: 'herb', face: '🤕' },
+    { id: 'stomach', icon: '🤢', cure: 'lemon', face: '🤢' },
+    { id: 'virus', icon: '🦠', cure: 'potion', face: '😷' } // Level 2+
+  ];
+
+  const cures = [
+    { id: 'ice', icon: '❄️', label: 'Buz' },
+    { id: 'herb', icon: '🌿', label: 'Ot' },
+    { id: 'lemon', icon: '🍋', label: 'Limon' },
+    { id: 'potion', icon: '🧪', label: 'İksir' }
+  ];
+
+  /* 🕹️ DEĞİŞKENLER */
+  let score = 0;
+  let level = 1;
+  let currentPatient = null;
+  let timer = 100;
+  let maxTime = 100;
+  let gameActive = false;
+  let gameLoopInterval;
+
+  const patientArea = document.getElementById('patient-area');
+  const counterArea = document.getElementById('counter');
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+  const timeBar = document.getElementById('time-left');
+  const overlay = document.getElementById('overlay');
+
+  /* 🚀 BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    gameActive = true;
+    score = 0;
+    level = 1;
+    timer = 100;
+    updateHUD();
+    renderButtons(); // Butonları yerleştir
+    nextPatient();
+    
+    // Zamanlayıcıyı başlat
+    if (gameLoopInterval) clearInterval(gameLoopInterval);
+    gameLoopInterval = setInterval(gameLoop, 100);
+  }
+
+  function renderButtons() {
+    counterArea.innerHTML = '';
+    // Seviyeye göre buton sayısı artabilir ama basitlik için hepsini gösterelim
+    // veya Level 1'de sadece ilk 3'ü gösterelim
+    let activeCures = cures;
+    if(level === 1) activeCures = cures.slice(0, 3);
+    else activeCures = cures;
+
+    activeCures.forEach(c => {
+      const btn = document.createElement('div');
+      btn.className = 'cure-btn';
+      btn.innerHTML = c.icon;
+      btn.onclick = () => checkAnswer(c.id);
+      counterArea.appendChild(btn);
+    });
+  }
+
+  /* 🛌 YENİ HASTA */
+  function nextPatient() {
+    if (!gameActive) return;
+    
+    playSound('slide');
+    patientArea.innerHTML = '';
+    
+    // Seviyeye göre hastalık seçimi
+    let pool = ailments.slice(0, 3);
+    if(level > 1) pool = ailments; // 4. hastalık eklenir
+
+    const rand = Math.floor(Math.random() * pool.length);
+    currentPatient = pool[rand];
+
+    // HTML Oluştur
+    const div = document.createElement('div');
+    div.className = 'patient-container';
+    div.innerHTML = `
+      <div class="bubble">${currentPatient.icon}</div><br>
+      <div class="face">${currentPatient.face}</div>
+    `;
+    patientArea.appendChild(div);
+
+    // Zamanı sıfırla (Seviye arttıkça süre kısalır)
+    maxTime = Math.max(40, 100 - (level * 10)); 
+    timer = maxTime;
+  }
+
+  /* ✅ KONTROL */
+  function checkAnswer(cureId) {
+    if (!gameActive) return;
+
+    if (cureId === currentPatient.cure) {
+      // Doğru
+      playSound('correct');
+      score += 10;
+      
+      // Görsel Geri Bildirim
+      const face = document.querySelector('.face');
+      face.innerHTML = '🥰'; // Mutlu yüz
+      document.querySelector('.bubble').innerHTML = '❤️';
+      
+      // Seviye Kontrol
+      if (score % 50 === 0) {
+        level++;
+        renderButtons(); // Yeni buton gelebilir
+      }
+      
+      updateHUD();
+      setTimeout(nextPatient, 800); // Biraz bekle sonra yeni hasta
+
+    } else {
+      // Yanlış
+      playSound('wrong');
+      score -= 5;
+      if (score < 0) score = 0;
+      updateHUD();
+      
+      const face = document.querySelector('.face');
+      face.classList.add('wrong');
+      setTimeout(() => face.classList.remove('wrong'), 500);
+      
+      // Zaman cezası
+      timer -= 20;
+    }
+  }
+
+  /* 🔄 OYUN DÖNGÜSÜ (Zamanlayıcı) */
+  function gameLoop() {
+    if (!gameActive) return;
+
+    timer -= 1; // Her 100ms'de azalır
+    
+    // Barı güncelle
+    let pct = (timer / maxTime) * 100;
+    timeBar.style.width = pct + '%';
+    
+    // Renk değişimi
+    if(pct > 50) timeBar.style.backgroundColor = '#8bc34a'; // Yeşil
+    else if(pct > 20) timeBar.style.backgroundColor = '#ff9800'; // Turuncu
+    else timeBar.style.backgroundColor = '#f44336'; // Kırmızı
+
+    if (timer <= 0) {
+      gameOver();
+    }
+  }
+
+  function updateHUD() {
+    scoreEl.innerText = score;
+    levelEl.innerText = level;
+  }
+
+  /* 🏁 BİTİŞ */
+  function gameOver() {
+    gameActive = false;
+    clearInterval(gameLoopInterval);
+    
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1>ECZANE KAPANDI</h1>
+      <p>Yardım etme süren doldu.</p>
+      <p>Toplam Şifa Puanın: <b>${score}</b></p>
+      <p style="font-size:16px; margin-top:10px;">Yardımseverlik, hızlı ve doğru olmayı gerektirir.</p>
+      <button class="btn" onclick="startGame()">♻️ Tekrar Başla</button>
+    `;
+  }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saygı: Hz. Mevlana</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    overflow: hidden;
+    /* Mistik Turkuaz ve Gece Mavisi */
+    background: radial-gradient(circle, #006064 0%, #000000 100%);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  /* OYUN ALANI */
+  #game-container {
+    position: relative;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.1);
+    /* Hafif bir parlama efekti */
+    box-shadow: 0 0 50px rgba(0, 255, 255, 0.1);
+  }
+
+  /* HUD (Bilgi Ekranı) */
+  #hud {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 10;
+    font-size: 20px;
+    text-shadow: 0 0 5px #00e5ff;
+  }
+  .stat { margin-bottom: 5px; }
+
+  /* MERKEZ (SEMAZEN) */
+  #center-piece {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80px;
+    height: 80px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 50px;
+    z-index: 5;
+    /* Dönme Animasyonu */
+    animation: sema 6s infinite linear;
+  }
+  
+  /* Semazenin Eteği (Görsel Efekt) */
+  .skirt {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 4px dashed rgba(255, 255, 255, 0.5);
+    animation: spinSkirt 3s infinite linear reverse;
+  }
+
+  @keyframes sema { 100% { transform: translate(-50%, -50%) rotate(360deg); } }
+  @keyframes spinSkirt { 100% { transform: rotate(360deg); } }
+
+  /* YAKLAŞAN NESNELER (CANLAR) */
+  .soul {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 20px;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    transition: transform 0.2s, background-color 0.5s;
+    z-index: 4;
+  }
+  .soul:hover { transform: scale(1.2); }
+
+  /* DÖNÜŞMÜŞ (SAYGI GÖSTERİLMİŞ) NESNE */
+  .transformed {
+    background-color: white !important;
+    color: #006064 !important;
+    box-shadow: 0 0 20px white !important;
+    pointer-events: none; /* Artık tıklanamaz */
+    animation: floatAway 1s forwards;
+  }
+  @keyframes floatAway {
+    0% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(2); }
+  }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 20; text-align: center;
+  }
+  
+  h1 { font-size: 40px; color: #00e5ff; margin-bottom: 10px; font-weight: lighter; letter-spacing: 2px;}
+  p { font-size: 18px; color: #e0f7fa; line-height: 1.6; max-width: 600px;}
+  
+  button {
+    margin-top: 30px; padding: 12px 40px; font-size: 20px;
+    background: transparent; color: #00e5ff; border: 2px solid #00e5ff;
+    border-radius: 30px; cursor: pointer; transition: all 0.3s;
+  }
+  button:hover { background: #00e5ff; color: #000; box-shadow: 0 0 20px #00e5ff; }
+
+  /* CAN BARI */
+  #harmony-bar-container {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 300px;
+    height: 10px;
+    background: #37474f;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  #harmony-bar {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #00e5ff, #1de9b6);
+    transition: width 0.3s;
+  }
+
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="stat">✨ Saygı Puanı: <span id="score">0</span></div>
+  <div class="stat">🌀 Seviye: <span id="level">1</span></div>
+</div>
+
+<div id="harmony-bar-container" title="Huzur Seviyesi">
+  <div id="harmony-bar"></div>
+</div>
+
+<div id="game-container">
+  <div id="center-piece">
+    <div class="skirt"></div>
+    🧖‍♂️
+  </div>
+</div>
+
+<div id="overlay">
+  <h1>HOŞGÖRÜ ÇEMBERİ</h1>
+  <p><b>Hz. Mevlana der ki:</b><br>"Gel, gel, ne olursan ol yine gel..."</p>
+  <p style="font-size: 16px; color: #b2ebf2; margin-top: 20px;">
+    Etraftan gelen farklı renkteki düşünceleri (kutu/daire)<br>
+    merkeze çarpmadan önce <b>TIKLAYARAK</b> kabul et ve saflaştır.<br>
+    Eğer merkeze önyargılı (renkli) çarparlarsa huzur bozulur.
+  </p>
+  <button onclick="startGame()">Dönmeye Başla</button>
+</div>
+
+<script>
+  /* 🎵 SES SİSTEMİ (Web Audio API - Huzurlu Sesler) */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+
+    const now = audioCtx.currentTime;
+
+    if (type === 'transform') { // Tıklama (Çan sesi gibi yumuşak)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now); // A5
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc.start(); setTimeout(() => osc.stop(), 500);
+    } 
+    else if (type === 'hit') { // Çarpma (Hafif bir bozulma)
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(100, now);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    }
+    else if (type === 'levelup') { // Seviye (Huzurlu akor)
+      osc.type = 'sine';
+      // C Major Arpeggio
+      [261.63, 329.63, 392.00].forEach((freq, i) => {
+         const o = audioCtx.createOscillator();
+         const g = audioCtx.createGain();
+         o.connect(g); g.connect(audioCtx.destination);
+         o.type = 'sine';
+         o.frequency.value = freq;
+         g.gain.setValueAtTime(0.05, now + i*0.1);
+         g.gain.exponentialRampToValueAtTime(0.001, now + i*0.1 + 1);
+         o.start(now + i*0.1); o.stop(now + i*0.1 + 1);
+      });
+    }
+  }
+
+  /* 🕹️ OYUN DEĞİŞKENLERİ */
+  const container = document.getElementById('game-container');
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+  const harmonyBar = document.getElementById('harmony-bar');
+  const overlay = document.getElementById('overlay');
+
+  let gameActive = false;
+  let score = 0;
+  let level = 1;
+  let harmony = 100;
+  let spawnRate = 1500;
+  let souls = []; // Ekrandaki nesneler
+  let spawnTimer;
+  let gameLoopReq;
+
+  // Renk Paleti (Farklılıkları temsil eder)
+  const colors = ['#e57373', '#ba68c8', '#64b5f6', '#4db6ac', '#fff176', '#ffb74d'];
+  const symbols = ['❤️', '🔥', '🌊', '☘️', '⭐', '☁️'];
+
+  /* 🚀 BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    gameActive = true;
+    score = 0;
+    level = 1;
+    harmony = 100;
+    souls = [];
+    spawnRate = 1500;
+
+    // Temizlik
+    document.querySelectorAll('.soul').forEach(el => el.remove());
+    updateHUD();
+
+    spawnLoop();
+    gameLoop();
+  }
+
+  /* 📦 OLUŞTURMA (Spawner) */
+  function spawnLoop() {
+    if (!gameActive) return;
+    createSoul();
+    
+    // Seviye arttıkça hızlan
+    let nextTime = Math.max(500, spawnRate - (level * 100));
+    spawnTimer = setTimeout(spawnLoop, nextTime);
+  }
+
+  function createSoul() {
+    const el = document.createElement('div');
+    el.className = 'soul';
+    
+    // Rastgele Görünüm
+    const randIndex = Math.floor(Math.random() * colors.length);
+    el.style.backgroundColor = colors[randIndex];
+    el.innerText = symbols[randIndex];
+
+    // Rastgele Konum (Çemberin dışından gelmeli)
+    // Polar koordinat: Rastgele açı (angle), Sabit yarıçap (radius)
+    const angle = Math.random() * Math.PI * 2;
+    const radius = 300; // Container yarıçapı (300px) + biraz dışarı
+    
+    // Container merkezi 300,300
+    const startX = 300 + Math.cos(angle) * radius;
+    const startY = 300 + Math.sin(angle) * radius;
+
+    el.style.left = startX + 'px';
+    el.style.top = startY + 'px';
+    
+    // Veri sakla
+    el.dataset.x = startX;
+    el.dataset.y = startY;
+    el.dataset.speed = 0.5 + (level * 0.2); // Seviye hızı
+    el.dataset.transformed = "false";
+
+    // Tıklama Olayı (Saygı Gösterme)
+    el.onmousedown = (e) => transformSoul(el, e);
+    // Dokunmatik için
+    el.ontouchstart = (e) => { e.preventDefault(); transformSoul(el, e); };
+
+    container.appendChild(el);
+    souls.push(el);
+  }
+
+  /* ✨ ETKİLEŞİM (Dönüştürme) */
+  function transformSoul(el) {
+    if (el.dataset.transformed === "true") return;
+
+    playSound('transform');
+    el.dataset.transformed = "true";
+    el.classList.add('transformed');
+    el.innerText = '🕊️'; // Güvercin/Barış simgesi
+
+    score += 10;
+    
+    // Huzur barını biraz doldur (iyileştirme)
+    harmony = Math.min(100, harmony + 5);
+    
+    checkLevelUp();
+    updateHUD();
+  }
+
+  function checkLevelUp() {
+    if (score > 0 && score % 100 === 0) {
+      level++;
+      playSound('levelup');
+      // Görsel uyarı
+      levelEl.style.color = '#ffd700';
+      setTimeout(() => levelEl.style.color = 'white', 1000);
+    }
+  }
+
+  /* 🔄 OYUN DÖNGÜSÜ (Fizik ve Hareket) */
+  function gameLoop() {
+    if (!gameActive) return;
+
+    const centerX = 300;
+    const centerY = 300;
+
+    // Ters döngü (Array'den silme işlemi için güvenli)
+    for (let i = souls.length - 1; i >= 0; i--) {
+      let soul = souls[i];
+      
+      // Eğer dönüştürülmüşse (beyaz olmuşsa) animasyon bitince silinecek,
+      // ama biz mantıksal olarak listeden çıkaralım ki çarpışma kontrolü yapılmasın.
+      if (soul.classList.contains('transformed')) {
+        // Görsel olarak CSS animasyonu ile kayboluyor, JS müdahalesine gerek yok.
+        // Sadece diziden çıkar.
+        souls.splice(i, 1);
+        setTimeout(() => soul.remove(), 1000); // DOM'dan geç sil
+        continue;
+      }
+
+      // Hareket Mantığı (Merkeze Doğru)
+      let x = parseFloat(soul.dataset.x);
+      let y = parseFloat(soul.dataset.y);
+      let speed = parseFloat(soul.dataset.speed);
+
+      const dx = centerX - x;
+      const dy = centerY - y;
+      const distance = Math.sqrt(dx*dx + dy*dy);
+
+      // Çarpışma Kontrolü (Merkez Yarıçapı ~40px)
+      if (distance < 40) {
+        // Huzur Bozuldu!
+        handleCollision(soul);
+        souls.splice(i, 1);
+        continue;
+      }
+
+      // İlerleme (Normalized vector * speed)
+      const vx = (dx / distance) * speed;
+      const vy = (dy / distance) * speed;
+
+      x += vx;
+      y += vy;
+
+      soul.style.left = (x - 20) + 'px'; // -20 merkezlemek için (width/2)
+      soul.style.top = (y - 20) + 'px';
+      
+      soul.dataset.x = x;
+      soul.dataset.y = y;
+    }
+
+    updateHUD();
+    gameLoopReq = requestAnimationFrame(gameLoop);
+  }
+
+  function handleCollision(soul) {
+    playSound('hit');
+    soul.remove();
+    
+    // Ekran sarsıntısı
+    container.style.transform = `translate(${Math.random()*10-5}px, ${Math.random()*10-5}px)`;
+    setTimeout(() => container.style.transform = 'none', 100);
+
+    harmony -= 20;
+    if (harmony <= 0) gameOver();
+  }
+
+  function updateHUD() {
+    scoreEl.innerText = score;
+    levelEl.innerText = level;
+    harmonyBar.style.width = harmony + '%';
+    
+    // Bar rengi değişimi
+    if (harmony < 30) harmonyBar.style.background = 'red';
+    else harmonyBar.style.background = 'linear-gradient(90deg, #00e5ff, #1de9b6)';
+  }
+
+  /* 🏁 OYUN BİTİŞİ */
+  function gameOver() {
+    gameActive = false;
+    clearTimeout(spawnTimer);
+    cancelAnimationFrame(gameLoopReq);
+
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1 style="color:#ef5350">HUZUR BOZULDU</h1>
+      <p>Önyargılar kalbi ele geçirdi.</p>
+      <p>Toplam Saygı Puanın: <b>${score}</b></p>
+      <button onclick="startGame()">♻️ Yeniden Dene</button>
+    `;
+  }
+
+</script>
+
+</body>
+</html>

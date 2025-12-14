@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sorumluluk: Atatürk</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    /* Mavi Blueprint (Mimari Plan) Estetiği */
+    background: #263238;
+    background-image: 
+      linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+    font-family: 'Courier New', Courier, monospace;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    user-select: none;
+  }
+
+  /* OYUN KUTUSU */
+  #game-frame {
+    width: 500px;
+    background: rgba(38, 50, 56, 0.9);
+    border: 4px solid #90a4ae;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.5);
+    text-align: center;
+    position: relative;
+  }
+
+  /* HUD */
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    font-size: 18px;
+    margin-bottom: 15px;
+    font-weight: bold;
+    color: #4fc3f7;
+  }
+
+  /* ENERJİ BARI */
+  #energy-container {
+    width: 100%;
+    height: 20px;
+    background: #455a64;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    border: 1px solid #78909c;
+    position: relative;
+  }
+  #energy-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ffeb3b, #fbc02d); /* Sarı enerji */
+    transition: width 0.1s linear;
+  }
+  #energy-text {
+    position: absolute;
+    width: 100%;
+    top: 0;
+    left: 0;
+    font-size: 12px;
+    line-height: 20px;
+    color: black;
+    font-weight: bold;
+  }
+
+  /* İNŞAAT ALANI (GRID) */
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-bottom: 20px;
+  }
+
+  .slot {
+    height: 100px;
+    background: rgba(255,255,255,0.05);
+    border: 2px dashed #90a4ae;
+    border-radius: 8px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 40px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  
+  .slot:hover { background: rgba(255,255,255,0.1); border-color: white; }
+  .slot:active { transform: scale(0.95); }
+
+  /* İNŞA EDİLMİŞ DURUM */
+  .built {
+    background: #eceff1;
+    border: 2px solid #4caf50;
+    animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    cursor: default;
+  }
+  @keyframes popIn { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* BUTON (SORUMLULUK YÜKLE) */
+  #charge-btn {
+    background: #0288d1;
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    font-size: 18px;
+    border-radius: 5px;
+    cursor: pointer;
+    width: 100%;
+    font-family: inherit;
+    font-weight: bold;
+    box-shadow: 0 4px 0 #01579b;
+    transition: transform 0.1s;
+  }
+  #charge-btn:active { transform: translateY(4px); box-shadow: none; }
+  #charge-btn:disabled { background: #546e7a; cursor: not-allowed; box-shadow: none; }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(38, 50, 56, 0.98);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 10; border-radius: 10px;
+  }
+  h1 { color: #4fc3f7; margin-bottom: 10px; font-size: 32px; }
+  p { font-size: 16px; color: #b0bec5; line-height: 1.6; max-width: 400px; }
+  
+  .start-btn {
+    margin-top: 20px; padding: 12px 40px; font-size: 20px;
+    background: #4caf50; color: white; border: none; border-radius: 4px;
+    cursor: pointer; font-weight: bold;
+  }
+  .start-btn:hover { background: #43a047; }
+
+</style>
+</head>
+<body>
+
+<div id="game-frame">
+  <div id="hud">
+    <span>🇹🇷 Kalkınma: %<span id="score">0</span></span>
+    <span>⚡ Seviye: <span id="level">1</span></span>
+  </div>
+
+  <div id="energy-container">
+    <div id="energy-fill"></div>
+    <div id="energy-text">ENERJİ (SORUMLULUK GÜCÜ)</div>
+  </div>
+
+  <div id="grid">
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+    <div class="slot" onclick="build(this)"></div>
+  </div>
+
+  <button id="charge-btn" onclick="chargeEnergy()">⚡ GÖREV BİLİNCİ YÜKLE (+Enerji)</button>
+
+  <div id="overlay">
+    <h1>CUMHURİYETİ İNŞA ET</h1>
+    <p><b>Atatürk der ki:</b><br>"Vatanını en çok seven, görevini en iyi yapandır."</p>
+    <p style="margin-top:15px; color:white;">
+      Enerjin sürekli azalacak, çünkü sorumluluk ara vermez.<br>
+      1. Boş kutulara tıkla ve <b>Okul, Fabrika, Yol</b> yap.<br>
+      2. Enerjin azalınca mavi butona basarak topla.<br>
+      3. Enerji biterse kaybedersin!
+    </p>
+    <button class="start-btn" onclick="startGame()">Göreve Başla</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES SİSTEMİ (İnşaat ve UI Sesleri) */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'build') { // İnşa Sesi (Mekanik Çekiç)
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+      osc.start(); setTimeout(() => osc.stop(), 100);
+    } 
+    else if (type === 'charge') { // Enerji Yükleme (Yükselen ses)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(200, now);
+      osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+      osc.start(); setTimeout(() => osc.stop(), 200);
+    }
+    else if (type === 'win') { // Seviye Tamam (Fanfar)
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now); // C
+      osc.frequency.setValueAtTime(659.25, now + 0.1); // E
+      osc.frequency.setValueAtTime(783.99, now + 0.2); // G
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+      osc.start(); setTimeout(() => osc.stop(), 600);
+    }
+    else if (type === 'error') { // Hata (Düşük ton)
+      osc.type = 'sawtooth';
+      osc.frequency.value = 80;
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+      osc.start(); setTimeout(() => osc.stop(), 200);
+    }
+  }
+
+  /* 🕹️ OYUN DEĞİŞKENLERİ */
+  let energy = 100;
+  let level = 1;
+  let builtCount = 0; // O anki ızgarada yapılan bina sayısı
+  let totalBuilt = 0; // Toplam yapılan
+  let gameActive = false;
+  let drainRate = 0.3; // Enerji düşüş hızı
+  let gameLoopReq;
+
+  // İnşa edilebilecek yapılar
+  const buildings = ['🏫', '🏭', '🛤️', '🌲', '💡', '📡'];
+
+  const energyBar = document.getElementById('energy-fill');
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+  const overlay = document.getElementById('overlay');
+  const slots = document.querySelectorAll('.slot');
+
+  /* 🚀 BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    gameActive = true;
+    energy = 100;
+    level = 1;
+    builtCount = 0;
+    totalBuilt = 0;
+    drainRate = 0.3;
+
+    resetGrid();
+    updateHUD();
+    gameLoop();
+  }
+
+  /* 🏗️ İNŞA ETME */
+  function build(slot) {
+    if (!gameActive) return;
+    
+    // Zaten doluysa işlem yapma
+    if (slot.classList.contains('built')) return;
+
+    // İnşa etmek enerji harcar! (Sorumluluk bedel ister)
+    if (energy >= 10) {
+      playSound('build');
+      energy -= 10;
+      
+      slot.classList.add('built');
+      // Rastgele bir bina ikonu seç
+      const icon = buildings[Math.floor(Math.random() * buildings.length)];
+      slot.innerText = icon;
+      
+      builtCount++;
+      totalBuilt++;
+      
+      checkLevelProgress();
+      updateHUD();
+    } else {
+      playSound('error');
+      // Enerji barı yanıp sönsün
+      energyBar.style.background = 'red';
+      setTimeout(() => energyBar.style.background = 'linear-gradient(90deg, #ffeb3b, #fbc02d)', 200);
+    }
+  }
+
+  /* ⚡ ENERJİ YÜKLEME */
+  function chargeEnergy() {
+    if (!gameActive) return;
+    
+    if (energy < 100) {
+      playSound('charge');
+      energy += 15; // Enerji ekle
+      if (energy > 100) energy = 100;
+      updateHUD();
+    }
+  }
+
+  /* 📈 SEVİYE KONTROLÜ */
+  function checkLevelProgress() {
+    // 9 slotun hepsi doldu mu?
+    if (builtCount >= 9) {
+      playSound('win');
+      level++;
+      drainRate += 0.1; // Zorluk artar (Daha hızlı enerji düşer)
+      
+      // Kısa bir bekleme ve gridi temizleme
+      setTimeout(() => {
+        resetGrid();
+      }, 500);
+    }
+  }
+
+  function resetGrid() {
+    builtCount = 0;
+    slots.forEach(slot => {
+      slot.className = 'slot';
+      slot.innerText = '';
+    });
+  }
+
+  /* 🔄 OYUN DÖNGÜSÜ */
+  function gameLoop() {
+    if (!gameActive) return;
+
+    // Enerji sürekli azalır
+    energy -= drainRate;
+    
+    if (energy <= 0) {
+      energy = 0;
+      gameOver();
+    }
+
+    // Görsel Güncelleme
+    energyBar.style.width = energy + '%';
+    
+    // Kritik Seviye Rengi
+    if (energy < 20) energyBar.style.background = '#ff5252'; // Kırmızı
+    else energyBar.style.background = 'linear-gradient(90deg, #ffeb3b, #fbc02d)'; // Sarı
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  function updateHUD() {
+    // Skoru toplam yapılan bina sayısına göre hesapla (Basit yüzde gibi görünsün diye x10)
+    scoreEl.innerText = totalBuilt * 10;
+    levelEl.innerText = level;
+  }
+
+  /* 🏁 BİTİŞ */
+  function gameOver() {
+    gameActive = false;
+    
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1 style="color:#ff5252">ENERJİ TÜKENDİ</h1>
+      <p>Görev yarım kaldı.</p>
+      <p>Toplam Kalkınma Puanı: <b>${totalBuilt * 10}</b></p>
+      <button class="start-btn" onclick="startGame()">♻️ Tekrar Dene</button>
+    `;
+  }
+
+</script>
+
+</body>
+</html>

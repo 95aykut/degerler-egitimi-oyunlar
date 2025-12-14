@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dostluk: Farabi'nin Ağı</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    background: linear-gradient(120deg, #f6d365 0%, #fda085 100%); /* Sıcak Dostluk Renkleri */
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #game-wrapper {
+    position: relative;
+    width: 500px; /* Genişlik */
+    height: 600px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    border: 4px solid #fff;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px;
+  }
+
+  /* ÜST PANEL */
+  #header {
+    width: 90%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 22px;
+    font-weight: bold;
+    color: #d35400;
+    text-shadow: 1px 1px 2px rgba(255,255,255,0.8);
+    margin-bottom: 10px;
+  }
+
+  /* OYUN IZGARASI (GRID) */
+  #grid {
+    display: grid;
+    /* JS ile dinamik ayarlanacak */
+    gap: 5px;
+    background: rgba(255,255,255,0.5);
+    padding: 10px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
+  }
+
+  /* KARELER (CELLS) */
+  .cell {
+    width: 80px;
+    height: 80px;
+    background: white;
+    border-radius: 10px;
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.3s ease, background-color 0.3s;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .cell:hover { transform: scale(1.05); z-index: 2; }
+
+  /* YOL ÇİZİMLERİ (CSS İLE BORU YAPIMI) */
+  .path {
+    position: absolute;
+    background: #bdc3c7; /* Pasif yol rengi (Gri) */
+    transition: background-color 0.3s;
+  }
+  
+  /* Dikey Parça */
+  .cell[data-type="I"] .path { width: 10px; height: 100%; }
+  /* Yatay Parça */
+  .cell[data-type="-"] .path { width: 100%; height: 10px; }
+  /* L Köşe Parçası */
+  .cell[data-type="L"] .path.v { width: 10px; height: 60%; top: 0; }
+  .cell[data-type="L"] .path.h { width: 60%; height: 10px; right: 0; }
+  /* T Parçası */
+  .cell[data-type="T"] .path.v { width: 10px; height: 100%; }
+  .cell[data-type="T"] .path.h { width: 50%; height: 10px; right: 0; }
+  
+  /* AKTİF (BAĞLI) YOLLAR */
+  .cell.active .path {
+    background: #e67e22; /* Turuncu Enerji */
+    box-shadow: 0 0 10px #e67e22;
+  }
+  .cell.active {
+    background: #fff3e0;
+  }
+
+  /* MERKEZ VE HEDEF İKONLARI */
+  .icon { font-size: 30px; position: relative; z-index: 5; }
+  .heart { animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+  .target { opacity: 0.5; filter: grayscale(100%); transition: all 0.5s; }
+  .target.connected { opacity: 1; filter: grayscale(0%); transform: scale(1.2); }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(255, 243, 224, 0.95);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 10; text-align: center; border-radius: 16px;
+  }
+  h1 { color: #d35400; font-size: 36px; margin: 0; }
+  p { font-size: 18px; color: #5d4037; max-width: 80%; }
+  button {
+    background: #e67e22; color: white; border: none; padding: 15px 40px;
+    font-size: 20px; border-radius: 50px; cursor: pointer; margin-top: 20px;
+    box-shadow: 0 5px 15px rgba(230, 126, 34, 0.4); transition: transform 0.2s;
+  }
+  button:hover { transform: scale(1.1); background: #d35400; }
+
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <div id="header">
+    <span>🤝 Bağlantı: <span id="connected-count">0</span>/<span id="total-target">4</span></span>
+    <span>⚡ Seviye: <span id="level">1</span></span>
+  </div>
+  
+  <div id="grid">
+    </div>
+
+  <div id="overlay">
+    <h1>🤝 DOSTLUK AĞI</h1>
+    <p><b>Farabi der ki:</b><br>"Toplum bir vücut gibidir, organlar birbirine bağlı çalışmalıdır."</p>
+    <p>Merkezdeki Kalpten gelen sevgiyi, yolları tıklayıp çevirerek kenardaki insanlara ulaştır.</p>
+    <button onclick="startGame()">Bağlantıyı Kur</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES EFEKTLERİ */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function sfx(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+
+    if (type === 'rotate') { // Çevirme sesi (Klik)
+      osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+      osc.type = 'sine';
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+      osc.start(); setTimeout(() => osc.stop(), 100);
+    } else if (type === 'connect') { // Bağlantı kurulduğunda (Çing)
+      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    } else if (type === 'win') { // Seviye bitişi (Zafer)
+      osc.type = 'triangle';
+      // Arpej efekti
+      const now = audioCtx.currentTime;
+      [440, 554, 659, 880].forEach((freq, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.1, now + i*0.1);
+        g.gain.exponentialRampToValueAtTime(0.01, now + i*0.1 + 0.4);
+        o.start(now + i*0.1); o.stop(now + i*0.1 + 0.5);
+      });
+    }
+  }
+
+  /* 🎮 OYUN MANTIĞI */
+  let level = 1;
+  let gridSize = 3; // 3x3 ile başla
+  let gridData = [];
+  let targets = [];
+  
+  const gridEl = document.getElementById('grid');
+  const levelEl = document.getElementById('level');
+  const connEl = document.getElementById('connected-count');
+  const totalEl = document.getElementById('total-target');
+  const overlay = document.getElementById('overlay');
+
+  function startGame() {
+    overlay.style.display = 'none';
+    if(level === 1) gridSize = 3;
+    else if(level === 2) gridSize = 4;
+    else gridSize = 5; // Maksimum 5x5
+    
+    generateLevel();
+  }
+
+  function generateLevel() {
+    gridEl.innerHTML = '';
+    gridEl.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+    gridData = [];
+    targets = [];
+    
+    // Merkez Koordinatı
+    const mid = Math.floor(gridSize / 2);
+
+    for (let y = 0; y < gridSize; y++) {
+      let row = [];
+      for (let x = 0; x < gridSize; x++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.x = x;
+        cell.dataset.y = y;
+        
+        // Varsayılan tip ve rotasyon
+        let type = 'I'; // Düz
+        let rotation = Math.floor(Math.random() * 4) * 90; // Rastgele başlangıç
+        let isSource = (x === mid && y === mid);
+        let isTarget = false;
+
+        // Kenarlara Hedef Koyma Mantığı
+        if (!isSource && (x === 0 || x === gridSize-1 || y === 0 || y === gridSize-1)) {
+           // Rastgele bazı kenarlar hedef olsun (Seviye zorluğu kadar)
+           if(Math.random() > 0.4) {
+             isTarget = true;
+             targets.push({x, y, connected: false});
+           }
+        }
+
+        // TİP BELİRLEME (Görsel çizim için)
+        if (isSource) {
+          type = 'Cross'; // Merkez her yere bağlı
+          cell.innerHTML = '<div class="icon heart">❤️</div>';
+          cell.classList.add('active'); // Merkez hep aktif
+        } else if (isTarget) {
+          type = 'L'; // Hedefler genelde köşe gibi davranır (basitleştirme)
+          cell.innerHTML = '<div class="icon target">👤</div>';
+        } else {
+          // Rastgele yol parçaları
+          const types = ['I', '-', 'L', 'T'];
+          type = types[Math.floor(Math.random() * types.length)];
+          // HTML ile yol çizimi
+          if(type === 'I') cell.innerHTML = '<div class="path v"></div>';
+          if(type === '-') cell.innerHTML = '<div class="path h"></div>';
+          if(type === 'L') cell.innerHTML = '<div class="path v"></div><div class="path h"></div>';
+          if(type === 'T') cell.innerHTML = '<div class="path v"></div><div class="path h"></div>';
+        }
+
+        cell.dataset.type = type;
+        cell.dataset.rotation = rotation;
+        cell.style.transform = `rotate(${rotation}deg)`;
+        
+        // İkonların dönmemesi için ters rotasyon (Opsiyonel ama hoş durur)
+        if(isSource || isTarget) {
+             const icon = cell.querySelector('.icon');
+             if(icon) icon.style.transform = `rotate(${-rotation}deg)`;
+        }
+
+        // Tıklama Olayı
+        cell.onclick = () => rotateCell(x, y);
+
+        gridEl.appendChild(cell);
+        row.push({ el: cell, type, rotation, active: isSource, isSource, isTarget });
+      }
+      gridData.push(row);
+    }
+    
+    totalEl.innerText = targets.length;
+    checkFlow(); // İlk durumu kontrol et
+  }
+
+  function rotateCell(x, y) {
+    const obj = gridData[y][x];
+    if (obj.isSource) return; // Merkez dönmez
+
+    sfx('rotate');
+    obj.rotation = (obj.rotation + 90) % 360;
+    obj.el.dataset.rotation = obj.rotation;
+    obj.el.style.transform = `rotate(${obj.rotation}deg)`;
+
+    // İkon varsa ters çevir ki dik kalsın
+    const icon = obj.el.querySelector('.icon');
+    if(icon) icon.style.transform = `rotate(${-obj.rotation}deg)`;
+
+    checkFlow();
+  }
+
+  /* 🧠 AKIŞ KONTROL ALGORİTMASI (Recursive Flood Fill) */
+  function checkFlow() {
+    // 1. Herkesi pasif yap (Merkez hariç)
+    for(let y=0; y<gridSize; y++){
+      for(let x=0; x<gridSize; x++){
+        if(!gridData[y][x].isSource) {
+           gridData[y][x].active = false;
+           gridData[y][x].el.classList.remove('active');
+           if(gridData[y][x].isTarget) {
+             gridData[y][x].el.querySelector('.target').classList.remove('connected');
+             gridData[y][x].el.querySelector('.target').innerText = '👤';
+           }
+        }
+      }
+    }
+
+    // 2. Merkezden başla ve yayıl
+    const mid = Math.floor(gridSize / 2);
+    propagate(mid, mid);
+
+    // 3. Hedefleri say
+    let connectedCount = 0;
+    targets.forEach(t => {
+      if(gridData[t.y][t.x].active) {
+        connectedCount++;
+        const icon = gridData[t.y][t.x].el.querySelector('.target');
+        if(!icon.classList.contains('connected')) {
+            icon.classList.add('connected');
+            icon.innerText = '🥰'; // Mutlu yüz
+            sfx('connect');
+        }
+      }
+    });
+
+    connEl.innerText = connectedCount;
+
+    // 4. Seviye Kontrolü
+    if(connectedCount === targets.length && targets.length > 0) {
+      setTimeout(levelUp, 500);
+    }
+  }
+
+  function propagate(x, y) {
+    const current = gridData[y][x];
+    current.active = true;
+    current.el.classList.add('active');
+
+    // Komşuları kontrol et (Üst, Sağ, Alt, Sol)
+    const dirs = [
+      { dx: 0, dy: -1, side: 'top' },
+      { dx: 1, dy: 0, side: 'right' },
+      { dx: 0, dy: 1, side: 'bottom' },
+      { dx: -1, dy: 0, side: 'left' }
+    ];
+
+    dirs.forEach(dir => {
+      const nx = x + dir.dx;
+      const ny = y + dir.dy;
+
+      // Sınır kontrolü
+      if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize) {
+        const neighbor = gridData[ny][nx];
+        if (!neighbor.active) {
+          // Bağlantı var mı? (Şu anki hücre o yöne açık mı VE Komşu hücre bana açık mı?)
+          if (isConnected(current, dir.side) && isConnected(neighbor, getOpposite(dir.side))) {
+            propagate(nx, ny);
+          }
+        }
+      }
+    });
+  }
+
+  /* BAĞLANTI YÖNÜ KONTROLÜ (Karmaşık mantığın basitleştirilmiş hali) */
+  /*
+     Rotasyon 0 iken:
+     I: Top, Bottom
+     -: Left, Right
+     L: Top, Right
+     T: Top, Right, Bottom
+     Cross: All
+  */
+  function isConnected(cell, side) {
+    // Rotasyonu hesaba katarak "mutlak" yönleri bulmamız lazım.
+    // Ancak 5. sınıf seviyesi için tam fiziksel simülasyon yerine,
+    // "Eğer iki hücre yan yanaysa ve biri aktifse diğerini de yak" basitliğini kullanabiliriz.
+    // FAKAT bulmaca olması için boru yönü önemli.
+    
+    // Basit bir haritalama yapalım:
+    // Hücrenin 'active ports' dizisini rotasyona göre çevir.
+    const basePorts = {
+      'I': [0, 2], // 0:Top, 1:Right, 2:Bottom, 3:Left
+      '-': [1, 3],
+      'L': [0, 1],
+      'T': [0, 1, 2],
+      'Cross': [0, 1, 2, 3]
+    };
+
+    let ports = basePorts[cell.type] || [];
+    
+    // Rotasyon (Derece / 90) kadar portları kaydır
+    const shift = (cell.rotation / 90);
+    const rotatedPorts = ports.map(p => (p + shift) % 4);
+
+    const sideMap = { 'top': 0, 'right': 1, 'bottom': 2, 'left': 3 };
+    return rotatedPorts.includes(sideMap[side]);
+  }
+
+  function getOpposite(side) {
+    if(side === 'top') return 'bottom';
+    if(side === 'bottom') return 'top';
+    if(side === 'left') return 'right';
+    if(side === 'right') return 'left';
+  }
+
+  function levelUp() {
+    sfx('win');
+    level++;
+    levelEl.innerText = level;
+    
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1>HARİKA!</h1>
+      <p>Dostluk ağını başarıyla kurdun.<br>Şimdi ağ daha da büyüyor!</p>
+      <button onclick="startGame()">Sonraki Seviye</button>
+    `;
+  }
+</script>
+
+</body>
+</html>

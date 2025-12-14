@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dürüstlük: Piri Reis</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    /* Eski Harita / Deniz Teması */
+    background: #1a237e;
+    background-image: url('https://www.transparenttextures.com/patterns/aged-paper.png'), linear-gradient(to bottom, #0d47a1, #1a237e);
+    font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, serif;
+    color: #3e2723;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+  }
+
+  /* OYUN ÇERÇEVESİ (PARŞÖMEN) */
+  #game-frame {
+    width: 550px;
+    background: #fff3e0; /* Parşömen rengi */
+    border: 8px solid #5d4037; /* Ahşap çerçeve */
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 50px rgba(93, 64, 55, 0.3);
+    position: relative;
+    text-align: center;
+    background-image: url('https://www.transparenttextures.com/patterns/aged-paper.png');
+  }
+
+  /* PUSULA GÖRSELİ (Dekoratif) */
+  .compass-rose {
+    position: absolute;
+    top: -30px;
+    right: -30px;
+    font-size: 80px;
+    opacity: 0.8;
+    transform: rotate(15deg);
+    pointer-events: none;
+  }
+
+  /* HUD (Bilgi Ekranı) */
+  #hud {
+    display: flex;
+    justify-content: space-around;
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 20px;
+    color: #5d4037;
+    border-bottom: 2px solid #d7ccc8;
+    padding-bottom: 10px;
+  }
+
+  /* HARİTA IZGARASI */
+  #grid {
+    display: grid;
+    /* Sütun sayısı JS ile belirlenecek */
+    gap: 4px;
+    margin: auto;
+    background: #5d4037;
+    padding: 5px;
+    border-radius: 5px;
+  }
+
+  /* KAROLAR */
+  .tile {
+    width: 50px;
+    height: 50px;
+    background: #29b6f6; /* Kapalı deniz rengi */
+    border: 2px solid #0288d1;
+    border-radius: 4px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+  }
+  .tile:hover:not(.revealed) { background: #4fc3f7; }
+
+  /* AÇILMIŞ KARO */
+  .tile.revealed {
+    background: #b3e5fc; /* Açık deniz rengi */
+    border-color: #81d4fa;
+    cursor: default;
+    color: #01579b;
+  }
+  
+  /* TEHLİKE (YALAN) KAROSU */
+  .tile.danger {
+    background: #e53935 !important;
+    border-color: #c62828 !important;
+    animation: shake 0.4s;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  /* SAYI RENKLERİ */
+  .num-1 { color: #0d47a1; }
+  .num-2 { color: #1b5e20; }
+  .num-3 { color: #b71c1c; }
+  .num-4 { color: #4a148c; }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(62, 39, 35, 0.95);
+    color: #fff3e0; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; z-index: 10; border-radius: 8px;
+    text-shadow: 1px 1px 2px black;
+  }
+  h1 { color: #ffb300; font-size: 34px; margin-bottom: 10px; }
+  p { font-size: 17px; line-height: 1.5; max-width: 450px; }
+  
+  .btn {
+    margin-top: 20px; padding: 12px 40px; font-size: 20px;
+    background: #ffb300; color: #3e2723; border: 2px solid #ffd54f;
+    border-radius: 30px; cursor: pointer; font-weight: bold;
+    box-shadow: 0 4px 0 #c68400; transition: all 0.1s;
+  }
+  .btn:active { transform: translateY(4px); box-shadow: none; }
+  .btn:hover { background: #ffca28; }
+
+</style>
+</head>
+<body>
+
+<div id="game-frame">
+  <div class="compass-rose">🧭</div>
+  
+  <div id="hud">
+    <span>🚢 Gemiler (Can): <span id="lives">3</span></span>
+    <span>🗺️ Seviye: <span id="level">1</span></span>
+  </div>
+
+  <div id="grid">
+    </div>
+
+  <div id="overlay">
+    <h1>DOĞRULUK HARİTASI</h1>
+    <p><b>Piri Reis der ki:</b><br>"Denizci yalan söylemez, harita hata kaldırmaz."</p>
+    <p style="margin-top:15px; font-size:16px; color:#ffecb3;">
+      Denizdeki kareleri aç. Sayılar etraftaki tehlikeleri gösterir.<br>
+      <b>Dürüst ol:</b> Rastgele tıklama, ipuçlarını kullan.<br>
+      Gizli kayalıklara (Yalanlara) çarparsan gemin batar!
+    </p>
+    <button class="btn" onclick="startGame()">Rotayı Çiz</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES SİSTEMİ (Deniz ve Efekt Sesleri) */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'water') { // Güvenli kare açma (Su sesi)
+      const noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < noiseBuffer.length; i++) output[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1000;
+      
+      src.connect(filter); filter.connect(gain);
+      
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+      src.start();
+    } 
+    else if (type === 'crash') { // Kayalık (Kırılma/Çarpma sesi)
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.linearRampToValueAtTime(50, now + 0.3);
+      gain.gain.setValueAtTime(0.3, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    }
+    else if (type === 'win') { // Seviye bitişi (Keşif sesi)
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now); // C5
+      osc.frequency.setValueAtTime(659.25, now + 0.2); // E5
+      osc.frequency.setValueAtTime(783.99, now + 0.4); // G5
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+      osc.start(); setTimeout(() => osc.stop(), 800);
+    }
+  }
+
+  /* 🕹️ OYUN DEĞİŞKENLERİ */
+  let level = 1;
+  let lives = 3;
+  let rows = 6;
+  let cols = 6;
+  let minesCount = 5;
+  let gridData = []; // Arka plandaki veri matrisi
+  let revealedCount = 0;
+  let gameActive = false;
+
+  const gridEl = document.getElementById('grid');
+  const livesEl = document.getElementById('lives');
+  const levelEl = document.getElementById('level');
+  const overlay = document.getElementById('overlay');
+
+  /* 🚀 BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    level = 1;
+    lives = 3;
+    // Başlangıç zorluğu (5. sınıf için uygun)
+    rows = 6; cols = 6; minesCount = 5;
+    setupLevel();
+  }
+
+  function setupLevel() {
+    gameActive = true;
+    revealedCount = 0;
+    updateHUD();
+    
+    // Izgara boyutunu CSS'e uygula
+    gridEl.style.gridTemplateColumns = `repeat(${cols}, 50px)`;
+    gridEl.style.gridTemplateRows = `repeat(${rows}, 50px)`;
+    
+    createGridData();
+    renderGrid();
+  }
+
+  /* 🧠 HARİTA VERİSİ OLUŞTURMA (Arka Plan) */
+  function createGridData() {
+    gridData = [];
+    // Boş ızgara oluştur
+    for (let r = 0; r < rows; r++) {
+      let row = [];
+      for (let c = 0; c < cols; c++) {
+        row.push({ isMine: false, revealed: false, neighborMines: 0 });
+      }
+      gridData.push(row);
+    }
+
+    // Mayınları (Yalanları) rastgele yerleştir
+    let minesPlaced = 0;
+    while (minesPlaced < minesCount) {
+      let r = Math.floor(Math.random() * rows);
+      let c = Math.floor(Math.random() * cols);
+      if (!gridData[r][c].isMine) {
+        gridData[r][c].isMine = true;
+        minesPlaced++;
+      }
+    }
+
+    // Komşu mayın sayılarını hesapla
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!gridData[r][c].isMine) {
+          gridData[r][c].neighborMines = countNeighborMines(r, c);
+        }
+      }
+    }
+  }
+
+  function countNeighborMines(r, c) {
+    let count = 0;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        let nr = r + i;
+        let nc = c + j;
+        // Sınır kontrolü ve mayın kontrolü
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && gridData[nr][nc].isMine) {
+          count++;
+        }
+      }
+    }
+    return count;
+  }
+
+  /* 🎨 IZGARAYI ÇİZME (Ön Plan) */
+  function renderGrid() {
+    gridEl.innerHTML = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.dataset.r = r;
+        tile.dataset.c = c;
+        tile.onclick = () => handleClick(r, c, tile);
+        gridEl.appendChild(tile);
+      }
+    }
+  }
+
+  /* 🖱️ TIKLAMA İŞLEMİ */
+  function handleClick(r, c, tileEl) {
+    if (!gameActive || gridData[r][c].revealed) return;
+
+    const cell = gridData[r][c];
+    cell.revealed = true;
+    tileEl.classList.add('revealed');
+
+    if (cell.isMine) {
+      // 💥 Mayına bastı!
+      playSound('crash');
+      tileEl.classList.add('danger');
+      tileEl.innerHTML = '☠️'; // Kayalık/Kuru kafa
+      lives--;
+      updateHUD();
+      
+      if (lives <= 0) {
+        revealAll();
+        gameOver(false);
+      }
+    } else {
+      // 🌊 Güvenli su
+      playSound('water');
+      revealedCount++;
+      if (cell.neighborMines > 0) {
+        tileEl.innerText = cell.neighborMines;
+        tileEl.classList.add('num-' + cell.neighborMines);
+      } else {
+        // 0 ise etrafını otomatik aç (Flood Fill)
+        tileEl.innerHTML = ''; // Boş su
+        revealNeighbors(r, c);
+      }
+      
+      checkWin();
+    }
+  }
+
+  // Boş alanları otomatik açma (Recursive)
+  function revealNeighbors(r, c) {
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        let nr = r + i;
+        let nc = c + j;
+        // Sınır kontrolü
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+           const neighborTile = document.querySelector(`.tile[data-r="${nr}"][data-c="${nc}"]`);
+           // Eğer henüz açılmamışsa tıkla
+           if(neighborTile && !gridData[nr][nc].revealed) {
+               handleClick(nr, nc, neighborTile);
+           }
+        }
+      }
+    }
+  }
+
+  function checkWin() {
+    // Kazanma koşulu: Toplam kare sayısı - Mayın sayısı = Açılan güvenli kare sayısı
+    const totalSafeTiles = (rows * cols) - minesCount;
+    if (revealedCount === totalSafeTiles) {
+      gameOver(true);
+    }
+  }
+
+  function revealAll() {
+    // Oyun bitince her şeyi göster
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if(!gridData[r][c].revealed){
+            const tile = document.querySelector(`.tile[data-r="${r}"][data-c="${c}"]`);
+            tile.classList.add('revealed');
+            if (gridData[r][c].isMine) {
+                tile.innerHTML = '💣';
+                tile.style.background = '#ef9a9a';
+            } else if (gridData[r][c].neighborMines > 0) {
+                tile.innerText = gridData[r][c].neighborMines;
+            }
+        }
+      }
+    }
+  }
+
+  function updateHUD() {
+    livesEl.innerText = '🚢'.repeat(lives);
+    levelEl.innerText = level;
+  }
+
+  /* 🏁 OYUN SONU */
+  function gameOver(win) {
+    gameActive = false;
+    setTimeout(() => {
+      overlay.style.display = 'flex';
+      if (win) {
+        playSound('win');
+        overlay.innerHTML = `
+          <h1>🗺️ HARİTA TAMAMLANDI!</h1>
+          <p>Dürüstlüğün sayesinde güvenli rotayı buldun.</p>
+          <button class="btn" onclick="nextLevel()">Sonraki Seviye ➡️</button>
+        `;
+      } else {
+        overlay.innerHTML = `
+          <h1 style="color:#ef5350">BATTIK!</h1>
+          <p>Gizli kayalıklara çarptık. Harita yarım kaldı.</p>
+          <button class="btn" onclick="startGame()">♻️ Baştan Başla</button>
+        `;
+      }
+    }, 1000);
+  }
+
+  function nextLevel() {
+    level++;
+    // Zorluğu artır (Maksimum 10x10 ve daha çok mayın)
+    rows = Math.min(10, rows + 1);
+    cols = Math.min(10, cols + 1);
+    minesCount = Math.floor((rows * cols) * 0.20); // %20 mayın yoğunluğu
+    
+    setupLevel();
+    overlay.style.display = 'none';
+  }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adalet: Denge Muhafızı</title>
+<style>
+  /* 🎨 GENEL TASARIM VE CSS */
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); /* Gece mavisi tonları */
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  /* OYUN ALANI */
+  #game-container {
+    width: 600px;
+    height: 500px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    border: 4px solid #f1c40f; /* Altın sarısı çerçeve */
+    box-shadow: 0 0 50px rgba(0,0,0,0.5);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* UI (SKOR TABLOSU) */
+  #hud {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    right: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 24px;
+    font-weight: bold;
+    text-shadow: 2px 2px 4px black;
+    z-index: 5;
+  }
+  .stat { background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 15px; }
+
+  /* TERAZİ GÖRSELLERİ */
+  .terazi-govde {
+    width: 10px;
+    height: 250px;
+    background: #bdc3c7;
+    position: absolute;
+    bottom: 0;
+    left: 295px; /* Ortala */
+    border-radius: 5px 5px 0 0;
+    z-index: 1;
+  }
+
+  .terazi-cubuk {
+    width: 400px;
+    height: 10px;
+    background: #f39c12;
+    position: absolute;
+    bottom: 240px;
+    left: 100px;
+    border-radius: 5px;
+    transition: transform 0.1s linear; /* Akıcı hareket */
+    z-index: 2;
+    /* Denge merkezi ortası olsun */
+    transform-origin: center center; 
+  }
+
+  .kefe {
+    width: 80px;
+    height: 60px;
+    border-bottom: 4px solid #f39c12;
+    border-left: 2px solid rgba(243, 156, 18, 0.5);
+    border-right: 2px solid rgba(243, 156, 18, 0.5);
+    border-radius: 0 0 40px 40px;
+    background: rgba(255,215,0, 0.2);
+    position: absolute;
+    top: 10px;
+  }
+  .kefe-sol { left: 0; }
+  .kefe-sag { right: 0; }
+
+  /* DÜŞEN NESNELER */
+  .item {
+    width: 40px;
+    height: 40px;
+    position: absolute;
+    font-size: 30px;
+    text-align: center;
+    line-height: 40px;
+    z-index: 3;
+  }
+
+  /* GİRİŞ VE BİTİŞ EKRANI */
+  #overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.9);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10;
+    text-align: center;
+  }
+  
+  h1 { color: #f1c40f; margin-bottom: 10px; font-size: 40px; }
+  p { font-size: 18px; max-width: 80%; line-height: 1.5; color: #ecf0f1; }
+  
+  button {
+    margin-top: 30px;
+    padding: 15px 40px;
+    font-size: 22px;
+    background: #e74c3c;
+    color: white;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(231, 76, 60, 0.6);
+    transition: transform 0.2s;
+  }
+  button:hover { transform: scale(1.1); background: #c0392b; }
+
+  /* GÖRSEL EFEKTLER */
+  .uyari {
+    animation: flash 0.5s infinite;
+  }
+  @keyframes flash {
+    0% { background: rgba(255,0,0,0); }
+    50% { background: rgba(255,0,0,0.3); }
+    100% { background: rgba(255,0,0,0); }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="hud">
+    <div class="stat">🏆 Puan: <span id="score">0</span></div>
+    <div class="stat">⚡ Seviye: <span id="level">1</span></div>
+  </div>
+
+  <div class="terazi-govde"></div>
+  <div class="terazi-cubuk" id="balance-bar">
+    <div class="kefe kefe-sol"></div>
+    <div class="kefe kefe-sag"></div>
+    <div style="position:absolute; left:185px; top:-35px; font-size:30px;">👳‍♂️</div>
+  </div>
+
+  <div id="overlay">
+    <h1>⚖️ ADALETİN DENGESİ</h1>
+    <p><b>İbn-i Haldun der ki:</b><br>"Mülk (Devlet) ancak adaletle ayakta kalır."</p>
+    <p style="font-size: 16px; color: #bdc3c7; margin-top:20px;">
+      Gökten düşen yükler dengeni bozacak.<br>
+      <b>SOL ve SAĞ OK TUŞLARI</b> ile teraziyi düzelt.<br>
+      Denge çubuğu çok eğilirse kaybedersin!
+    </p>
+    <button onclick="startGame()">⚔️ Göreve Başla</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES MOTORU (Web Audio API) */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'catch') { // Yük düştüğünde (Tok ses)
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.1);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+      osc.start(); setTimeout(() => osc.stop(), 100);
+    } 
+    else if (type === 'balance') { // Denge düzeltme (İnce tık sesi)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+      osc.start(); setTimeout(() => osc.stop(), 50);
+    }
+    else if (type === 'levelup') { // Seviye atlama (Zafer sesi)
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(880, audioCtx.currentTime + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+      osc.start(); setTimeout(() => osc.stop(), 500);
+    }
+    else if (type === 'fail') { // Kaybetme (Buzzer)
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.5);
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+      osc.start(); setTimeout(() => osc.stop(), 500);
+    }
+  }
+
+  /* 🎮 OYUN DEĞİŞKENLERİ */
+  let gameActive = false;
+  let score = 0;
+  let level = 1;
+  let angle = 0; // Terazi açısı (0 = dengede, - = sola yatık, + = sağa yatık)
+  let dropSpeed = 2000; // Yük düşme hızı (ms)
+  let dropInterval;
+  let gameLoopInterval;
+  
+  const container = document.getElementById('game-container');
+  const bar = document.getElementById('balance-bar');
+  const overlay = document.getElementById('overlay');
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+
+  /* 🕹️ OYUN BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    gameActive = true;
+    score = 0;
+    level = 1;
+    angle = 0;
+    dropSpeed = 2000;
+    
+    // Eski elemanları temizle
+    document.querySelectorAll('.item').forEach(e => e.remove());
+    container.classList.remove('uyari');
+    
+    updateHUD();
+    bar.style.transform = `rotate(0deg)`;
+
+    // Döngüleri başlat
+    if (dropInterval) clearInterval(dropInterval);
+    spawnItem(); // İlk item hemen gelsin
+    
+    // Ana oyun döngüsü (Fizik kontrolü)
+    requestAnimationFrame(gameLoop);
+  }
+
+  /* 📦 YÜK OLUŞTURMA (Spawner) */
+  function spawnItem() {
+    if (!gameActive) return;
+
+    const item = document.createElement('div');
+    item.classList.add('item');
+    // Adalet temalı ikonlar
+    const icons = ['⚖️', '📜', '🧱', '💰', '⚔️'];
+    item.innerText = icons[Math.floor(Math.random() * icons.length)];
+    
+    // Sol kefe tarafı mı Sağ kefe tarafı mı?
+    // Sol kefe x: 100px - 180px arası (Game container içinde)
+    // Sağ kefe x: 420px - 500px arası
+    const isLeft = Math.random() < 0.5;
+    const startX = isLeft ? 120 + Math.random()*40 : 440 + Math.random()*40;
+    
+    item.style.left = startX + 'px';
+    item.style.top = '0px';
+    container.appendChild(item);
+
+    // Düşüş Animasyonu
+    let topPos = 0;
+    const fallInterval = setInterval(() => {
+      if (!gameActive) { clearInterval(fallInterval); return; }
+      
+      // Seviye arttıkça düşüş hızlanır
+      topPos += (3 + level); 
+      item.style.top = topPos + 'px';
+
+      // Çarpışma Kontrolü (Terazi hizası ~250px-300px arası ama görsel hiza 240px)
+      // Basitleştirilmiş mantık: 240px'i geçerse çarpmış sayılır
+      if (topPos > 240) {
+        clearInterval(fallInterval);
+        item.remove();
+        impact(isLeft); // Çarpma etkisi
+      }
+    }, 20);
+
+    // Bir sonraki düşüşü planla (Seviye arttıkça sıklaşır)
+    dropInterval = setTimeout(spawnItem, Math.max(500, dropSpeed - (level * 150)));
+  }
+
+  /* 💥 ÇARPMA ETKİSİ VE FİZİK */
+  function impact(isLeft) {
+    playSound('catch');
+    
+    // Yük düştüğü tarafı ağırlaştırır
+    // Sol taraf ağırlaşırsa çubuk Sola döner (- açı)
+    // Sağ taraf ağırlaşırsa çubuk Sağa döner (+ açı)
+    const weight = 10 + (Math.random() * 5); // Rastgele ağırlık
+    if (isLeft) {
+      angle -= weight; // Sola yatır
+    } else {
+      angle += weight; // Sağa yatır
+    }
+    
+    updateVisuals();
+    addScore();
+  }
+
+  /* ⌨️ KLAVYE KONTROLLERİ (Oyuncu Müdahalesi) */
+  document.addEventListener('keydown', (e) => {
+    if (!gameActive) return;
+
+    // Oyuncu "Adalet Müdahalesi" yapar
+    const correctionPower = 4; 
+    
+    if (e.key === 'ArrowLeft') {
+      // Sol tuşa basınca sola kuvvet uygulamaz, teraziyi "Sola" döndürmeye çalışır (yani sağ tarafı kaldırır)
+      // Mantık: Teraziyi dengelemek için ters kuvvet.
+      // Basit oyun mantığı: Sol ok -> ibreyi sola (negatif), Sağ ok -> ibreyi sağa (pozitif) götürürse kafa karışabilir.
+      // Düz mantık: Sol ok -> Çubuğu saat yönünün tersine çevir (Sola yatır/Düzelt).
+      angle -= correctionPower;
+      playSound('balance');
+    } 
+    else if (e.key === 'ArrowRight') {
+      angle += correctionPower;
+      playSound('balance');
+    }
+    updateVisuals();
+  });
+
+  /* 🔄 GÖRSEL GÜNCELLEME VE KONTROL */
+  function updateVisuals() {
+    bar.style.transform = `rotate(${angle}deg)`;
+
+    // Kritik Seviye Uyarısı (Arka plan yanıp söner)
+    if (Math.abs(angle) > 30) {
+      container.classList.add('uyari');
+      bar.style.background = '#e74c3c'; // Çubuk kızarır
+    } else {
+      container.classList.remove('uyari');
+      bar.style.background = '#f39c12'; // Normal renk
+    }
+  }
+
+  function gameLoop() {
+    if (!gameActive) return;
+
+    // Yerçekimi / Dengesizlik etkisi (Zorluk)
+    // Eğer denge bozuksa, bozuk tarafa doğru yavaşça daha da kayar (Devrilme etkisi)
+    if (angle > 0) angle += 0.05 * level;
+    if (angle < 0) angle -= 0.05 * level;
+
+    updateVisuals();
+
+    // KAYBETME KONTROLÜ
+    if (Math.abs(angle) > 50) {
+      gameOver();
+    } else {
+      requestAnimationFrame(gameLoop);
+    }
+  }
+
+  function addScore() {
+    score += 10;
+    
+    // Seviye Atlama
+    if (score > 0 && score % 100 === 0) {
+      level++;
+      playSound('levelup');
+      // Görsel geri bildirim
+      levelEl.style.color = '#2ecc71';
+      setTimeout(() => levelEl.style.color = 'white', 500);
+    }
+    updateHUD();
+  }
+
+  function updateHUD() {
+    scoreEl.innerText = score;
+    levelEl.innerText = level;
+  }
+
+  function gameOver() {
+    gameActive = false;
+    playSound('fail');
+    clearTimeout(dropInterval); // Yeni düşüşleri durdur
+    
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1 style="color:#e74c3c">DENGE BOZULDU!</h1>
+      <p>Adalet terazisi devrildi.</p>
+      <h2 style="color:white">Toplam Puan: ${score}</h2>
+      <button onclick="startGame()">♻️ Tekrar Dene</button>
+    `;
+  }
+</script>
+
+</body>
+</html>

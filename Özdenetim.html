@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Özdenetim: Sokrates - Tam Sürüm</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    /* Antik Yunan Teması: Mermer Beyazı ve Gökyüzü Mavisi */
+    background: linear-gradient(to bottom, #87ceeb 0%, #e0f7fa 100%);
+    font-family: 'Times New Roman', serif;
+    overflow: hidden; /* Kaydırmayı engelle */
+    touch-action: none; /* Mobilde sayfa kaymasını engelle */
+    user-select: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  /* OYUN ALANI */
+  #game-stage {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    height: 100vh;
+    background: rgba(255, 255, 255, 0.6);
+    border-left: 5px solid #eceff1;
+    border-right: 5px solid #eceff1;
+    box-shadow: 0 0 30px rgba(0,0,0,0.2);
+    overflow: hidden;
+  }
+
+  /* SÜTUN BAŞLIKLARI (Dekor) */
+  .column-top {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 40px;
+    background: #cfd8dc;
+    z-index: 1;
+    border-bottom: 4px solid #b0bec5;
+  }
+
+  /* HUD (Bilgi) */
+  #hud {
+    position: absolute;
+    top: 50px;
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    font-size: 20px;
+    font-weight: bold;
+    color: #37474f;
+    z-index: 10;
+    text-shadow: 1px 1px 0 white;
+    pointer-events: none;
+  }
+
+  /* İRADE BARI (Can) */
+  #willpower-container {
+    position: absolute;
+    bottom: 20px;
+    right: 10px;
+    width: 20px;
+    height: 150px;
+    background: #cfd8dc;
+    border: 2px solid #78909c;
+    border-radius: 10px;
+    overflow: hidden;
+    z-index: 9;
+  }
+  #willpower-bar {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(to top, #4caf50, #81c784);
+    transition: height 0.2s;
+    position: absolute;
+    bottom: 0;
+  }
+  #willpower-label {
+    position: absolute;
+    bottom: 180px;
+    right: -15px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #455a64;
+    transform: rotate(-90deg);
+    z-index: 9;
+  }
+
+  /* OYUNCU (Sokrates Büstü/Beyin) */
+  #player {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    width: 80px;
+    height: 80px;
+    font-size: 60px;
+    text-align: center;
+    line-height: 80px;
+    transform: translateX(-50%); /* Tam ortalamak için */
+    filter: drop-shadow(0 5px 5px rgba(0,0,0,0.3));
+    z-index: 5;
+    /* transition kaldırıldı - daha seri hareket için */
+  }
+
+  /* DÜŞÜNCELER (Falling Items) */
+  .thought {
+    position: absolute;
+    padding: 8px 15px;
+    border-radius: 20px;
+    font-size: 16px;
+    font-weight: bold;
+    color: white;
+    text-align: center;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+    white-space: nowrap;
+    z-index: 4;
+  }
+  .good { background: #66bb6a; border: 2px solid #2e7d32; }
+  .bad { background: #ef5350; border: 2px solid #c62828; }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(236, 239, 241, 0.98);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 20; text-align: center; color: #37474f;
+    padding: 20px;
+    box-sizing: border-box;
+  }
+  h1 { font-size: 32px; margin-bottom: 10px; color: #0277bd; }
+  p { font-size: 16px; max-width: 500px; line-height: 1.5; margin-bottom: 10px; }
+  
+  button {
+    margin-top: 20px; padding: 15px 40px; font-size: 20px;
+    background: #0288d1; color: white; border: none;
+    border-radius: 8px; cursor: pointer; font-family: inherit;
+    box-shadow: 0 4px 0 #01579b; transition: transform 0.1s;
+  }
+  button:active { transform: translateY(4px); box-shadow: none; }
+
+  /* KELİME EFEKTİ */
+  .pop-text {
+    position: absolute;
+    font-weight: bold;
+    font-size: 24px;
+    animation: fadeUp 1s forwards;
+    pointer-events: none;
+    z-index: 6;
+  }
+  @keyframes fadeUp {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-50px); opacity: 0; }
+  }
+
+</style>
+</head>
+<body>
+
+<div id="game-stage">
+  <div class="column-top"></div>
+  
+  <div id="hud">
+    <span>🧠 Puan: <span id="score">0</span></span>
+    <span>📜 Seviye: <span id="level">1</span></span>
+  </div>
+
+  <div id="willpower-label">İRADE</div>
+  <div id="willpower-container">
+    <div id="willpower-bar"></div>
+  </div>
+
+  <div id="player">🏛️</div>
+
+  <div id="overlay">
+    <h1>AKIL SÜZGECİ</h1>
+    <p><b>Sokrates der ki:</b><br>"Kendini bil ve nefsine hakim ol."</p>
+    <p>
+      Parmağınla veya Mouse ile hareket et.<br>
+      ✅ <b>İyileri (Yeşil)</b> yakala.<br>
+      ❌ <b>Kötüleri (Kırmızı)</b> ES GEÇ (Değme!).<br>
+      Kötüye dokunursan iraden azalır.
+    </p>
+    <button id="start-btn">Düşünmeye Başla</button>
+  </div>
+</div>
+
+<script>
+  /* 🎵 SES SİSTEMİ */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'good') { 
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    } 
+    else if (type === 'bad') { 
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(); setTimeout(() => osc.stop(), 300);
+    }
+  }
+
+  /* 🧠 KELİME HAVUZU */
+  const goodThoughts = ["Sabır", "Doğruluk", "Çalışmak", "Dinlemek", "Sevgi", "Saygı", "Empati", "Yardım", "Dostluk", "Bilgi"];
+  const badThoughts = ["Öfke", "Yalan", "Dedikodu", "Tembellik", "Kavga", "Kıskançlık", "Hakaret", "Acele", "Kibir", "İnat"];
+
+  /* 🕹️ DEĞİŞKENLER */
+  const stage = document.getElementById('game-stage');
+  const player = document.getElementById('player');
+  const scoreEl = document.getElementById('score');
+  const levelEl = document.getElementById('level');
+  const willBar = document.getElementById('willpower-bar');
+  const overlay = document.getElementById('overlay');
+  const startBtn = document.getElementById('start-btn');
+
+  let gameActive = false;
+  let score = 0;
+  let willpower = 100;
+  let level = 1;
+  let spawnRate = 1200;
+  let fallSpeed = 3;
+  let spawnTimer;
+
+  /* 🚀 BAŞLATMA */
+  startBtn.addEventListener('click', startGame);
+
+  function startGame() {
+    overlay.style.display = 'none';
+    
+    // Ses motorunu uyandır
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    gameActive = true;
+    score = 0;
+    willpower = 100;
+    level = 1;
+    fallSpeed = 3;
+    spawnRate = 1200;
+    
+    // Temizle
+    document.querySelectorAll('.thought').forEach(el => el.remove());
+    updateGameUI();
+    
+    // Döngüyü başlat
+    spawnLoop();
+  }
+
+  /* 🖱️ & 📱 OYUNCU HAREKETİ (Hem Mouse Hem Dokunmatik) */
+  function moveLogic(clientX) {
+    if (!gameActive) return;
+    const rect = stage.getBoundingClientRect();
+    let x = clientX - rect.left;
+    
+    // Sınırlandırma (Player genişliğinin yarısı kadar pay bırak)
+    if (x < 40) x = 40;
+    if (x > rect.width - 40) x = rect.width - 40;
+    
+    // CSS transform kullanarak daha performanslı hareket
+    // Ancak basitlik için left kullanıyoruz (sabit pozisyonlama)
+    player.style.left = x + 'px';
+  }
+
+  // Mouse Hareketi
+  stage.addEventListener('mousemove', (e) => {
+    e.preventDefault(); // Seçim yapmayı engelle
+    moveLogic(e.clientX);
+  });
+
+  // Dokunmatik Hareketi
+  stage.addEventListener('touchmove', (e) => {
+    e.preventDefault(); // Sayfa kaydırmayı engelle
+    moveLogic(e.touches[0].clientX);
+  }, { passive: false });
+
+  /* 📦 DÜŞÜNCE OLUŞTURMA */
+  function spawnLoop() {
+    if (!gameActive) return;
+    createThought();
+    
+    let nextTime = Math.max(500, spawnRate - (level * 60));
+    spawnTimer = setTimeout(spawnLoop, nextTime);
+  }
+
+  function createThought() {
+    const el = document.createElement('div');
+    el.classList.add('thought');
+    
+    const isGood = Math.random() > 0.4;
+    
+    if (isGood) {
+      el.classList.add('good');
+      el.innerText = "✨ " + goodThoughts[Math.floor(Math.random() * goodThoughts.length)];
+      el.dataset.type = 'good';
+    } else {
+      el.classList.add('bad');
+      el.innerText = "⚡ " + badThoughts[Math.floor(Math.random() * badThoughts.length)];
+      el.dataset.type = 'bad';
+    }
+
+    const rect = stage.getBoundingClientRect();
+    const startX = Math.random() * (rect.width - 120) + 10; // Kenarlardan taşmasın
+    el.style.left = startX + 'px';
+    el.style.top = '-60px';
+    
+    stage.appendChild(el);
+    moveThought(el);
+  }
+
+  /* ⬇️ HAREKET VE ÇARPIŞMA */
+  function moveThought(el) {
+    let top = -60;
+    
+    // requestAnimationFrame yerine setInterval kullanımı (basit kontrol için)
+    // Ancak her nesne kendi intervaline sahip
+    const interval = setInterval(() => {
+      if (!gameActive) { clearInterval(interval); return; }
+      
+      top += fallSpeed + (level * 0.3);
+      el.style.top = top + 'px';
+
+      // ÇARPIŞMA KONTROLÜ
+      if (checkCollision(player, el)) {
+        clearInterval(interval);
+        handleCollision(el);
+      }
+
+      // EKRANDAN ÇIKIŞ
+      if (top > stage.offsetHeight) {
+        clearInterval(interval);
+        el.remove();
+      }
+    }, 20);
+  }
+
+  function checkCollision(p, t) {
+    const pRect = p.getBoundingClientRect();
+    const tRect = t.getBoundingClientRect();
+    
+    // Basit AABB Çarpışma (Biraz toleranslı - iç içe geçince)
+    const tolerance = 10;
+    return !(
+      pRect.top + tolerance > tRect.bottom ||
+      pRect.right - tolerance < tRect.left ||
+      pRect.bottom - tolerance < tRect.top ||
+      pRect.left + tolerance > tRect.right
+    );
+  }
+
+  function handleCollision(el) {
+    const type = el.dataset.type;
+    const rect = el.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const x = rect.left - stageRect.left;
+    const y = rect.top - stageRect.top;
+
+    if (type === 'good') {
+      // İYİ: Puan Kazan
+      playSound('good');
+      score += 10;
+      showEffect(x, y, "+10", "green");
+      if(willpower < 100) willpower += 5; // İrade tazele
+    } else {
+      // KÖTÜ: İrade Kaybet
+      playSound('bad');
+      willpower -= 25; // Cezası büyük
+      showEffect(x, y, "İRADE DÜŞTÜ!", "red");
+      
+      // Sarsıntı Efekti
+      player.style.transform = "translateX(-50%) scale(0.8)";
+      setTimeout(() => player.style.transform = "translateX(-50%) scale(1)", 150);
+    }
+
+    el.remove();
+    updateGameUI();
+  }
+
+  function showEffect(x, y, text, color) {
+    const fx = document.createElement('div');
+    fx.className = 'pop-text';
+    fx.style.left = x + 'px';
+    fx.style.top = y + 'px';
+    fx.style.color = color;
+    fx.innerText = text;
+    stage.appendChild(fx);
+    setTimeout(() => fx.remove(), 1000);
+  }
+
+  function updateGameUI() {
+    scoreEl.innerText = score;
+    willBar.style.height = willpower + '%';
+    
+    if (willpower < 30) willBar.style.background = '#ef5350';
+    else willBar.style.background = 'linear-gradient(to top, #4caf50, #81c784)';
+
+    if (score > 0 && Math.floor(score / 100) + 1 > level) {
+      level++;
+      levelEl.innerText = level;
+    }
+
+    if (willpower <= 0) {
+      gameOver();
+    }
+  }
+
+  /* 🏁 BİTİŞ */
+  function gameOver() {
+    gameActive = false;
+    clearTimeout(spawnTimer);
+    
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <h1 style="color:#ef5350">İRADE TÜKENDİ</h1>
+      <p>Öfke ve dürtülere yenildin.</p>
+      <p>Puanın: <b>${score}</b></p>
+      <button onclick="startGame()">♻️ Kendini Toparla ve Dene</button>
+    `;
+  }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Azim: Marie Curie</title>
+<style>
+  /* 🎨 TASARIM (CSS) */
+  body {
+    margin: 0;
+    /* Karanlık Laboratuvar / Maden Atmosferi */
+    background: radial-gradient(circle at center, #263238 0%, #000000 100%);
+    font-family: 'Segoe UI', sans-serif;
+    color: #e0e0e0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    user-select: none; /* Metin seçimini engelle */
+    overflow: hidden;
+  }
+
+  /* OYUN KUTUSU */
+  #game-container {
+    position: relative;
+    width: 500px;
+    height: 600px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* BİLGİ EKRANI */
+  #hud {
+    position: absolute;
+    top: 20px;
+    width: 100%;
+    text-align: center;
+    font-size: 20px;
+    text-shadow: 0 0 10px rgba(0, 230, 118, 0.5);
+  }
+  .highlight { color: #00e676; font-weight: bold; }
+
+  /* KAYA (ROCK) */
+  #rock-wrapper {
+    position: relative;
+    width: 250px;
+    height: 250px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  
+  #rock-wrapper:active { transform: scale(0.95); } /* Tıklama efekti */
+
+  .rock-emoji {
+    font-size: 150px;
+    filter: drop-shadow(0 10px 20px black);
+    z-index: 2;
+  }
+
+  .mineral {
+    position: absolute;
+    font-size: 100px;
+    opacity: 0;
+    transform: scale(0);
+    transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 1;
+    filter: drop-shadow(0 0 30px #00e676);
+  }
+  .mineral.revealed {
+    opacity: 1;
+    transform: scale(1.5);
+    z-index: 5;
+  }
+
+  /* İLERLEME ÇUBUĞU */
+  #progress-bg {
+    width: 300px;
+    height: 20px;
+    background: #37474f;
+    border-radius: 10px;
+    margin-top: 50px;
+    border: 2px solid #546e7a;
+    overflow: hidden;
+    position: relative;
+  }
+  
+  #progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #66bb6a, #00e676);
+    box-shadow: 0 0 20px #00e676;
+    transition: width 0.1s linear;
+  }
+
+  /* MOTİVASYON YAZILARI */
+  #message {
+    height: 30px;
+    margin-top: 20px;
+    color: #b0bec5;
+    font-style: italic;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  /* EFEKTLER (PARTİKÜLLER) */
+  .particle {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #78909c;
+    border-radius: 50%;
+    pointer-events: none;
+    animation: fly 0.6s forwards;
+  }
+  @keyframes fly {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  .shake { animation: shakeAnim 0.3s; }
+  @keyframes shakeAnim {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(-5px, 5px); }
+    50% { transform: translate(5px, -5px); }
+    75% { transform: translate(-5px, -5px); }
+    100% { transform: translate(0, 0); }
+  }
+
+  /* GİRİŞ EKRANI */
+  #overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.9);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 20; text-align: center;
+  }
+  h1 { color: #00e676; font-size: 40px; text-shadow: 0 0 20px rgba(0,230,118,0.5); margin-bottom: 10px; }
+  p { font-size: 18px; color: #cfd8dc; max-width: 600px; line-height: 1.6; }
+  
+  button {
+    margin-top: 30px; padding: 15px 50px; font-size: 22px;
+    background: transparent; color: #00e676; border: 2px solid #00e676;
+    border-radius: 50px; cursor: pointer; transition: all 0.3s;
+    font-weight: bold;
+  }
+  button:hover { background: #00e676; color: black; box-shadow: 0 0 30px #00e676; }
+
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <div id="hud">
+    <div>⛏️ Emek (Tıklama): <span id="clicks" class="highlight">0</span></div>
+    <div>💎 Seviye: <span id="level" class="highlight">1</span></div>
+  </div>
+
+  <div id="rock-wrapper" onclick="hit(event)">
+    <div class="rock-emoji" id="rock">🪨</div>
+    <div class="mineral" id="mineral">💚</div>
+  </div>
+
+  <div id="progress-bg">
+    <div id="progress-fill"></div>
+  </div>
+
+  <div id="message">Pes etme, devam et!</div>
+</div>
+
+<div id="overlay">
+  <h1>AZMİN ZAFERİ</h1>
+  <p><b>Marie Curie der ki:</b><br>"Hayatta hiçbir şeyden korkmayın, yalnız her şeyi anlamaya çalışın."</p>
+  <p style="margin-top:20px; font-size:16px;">
+    Bilim sabır işidir.<br>
+    Önündeki taşa <b>sürekli tıklayarak</b> onu kır.<br>
+    Çubuğu doldur ve içindeki cevheri bul!
+  </p>
+  <button onclick="startGame()">Kazmaya Başla</button>
+</div>
+
+<script>
+  /* 🎵 SES EFEKTLERİ (Madencilik Sesleri) */
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'hit') { // Vurma sesi (Küt)
+      // Kare dalga daha "mekanik/sert" duyulur
+      osc.type = 'square';
+      // Rastgele frekans (doğallık için)
+      osc.frequency.setValueAtTime(100 + Math.random()*50, now); 
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+      osc.start(); setTimeout(() => osc.stop(), 100);
+    } 
+    else if (type === 'success') { // Buluş sesi (Parlak)
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(500, now);
+      osc.frequency.linearRampToValueAtTime(1000, now + 0.2); // Pitch slide
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1);
+      osc.start(); setTimeout(() => osc.stop(), 1000);
+    }
+  }
+
+  /* 🕹️ OYUN DEĞİŞKENLERİ */
+  let level = 1;
+  let currentHp = 0;
+  let maxHp = 20; // İlk seviye için gereken tıklama
+  let totalClicks = 0;
+  let isBroken = false;
+
+  const rockEl = document.getElementById('rock');
+  const mineralEl = document.getElementById('mineral');
+  const barEl = document.getElementById('progress-fill');
+  const clicksEl = document.getElementById('clicks');
+  const levelEl = document.getElementById('level');
+  const msgEl = document.getElementById('message');
+  const overlay = document.getElementById('overlay');
+  const container = document.getElementById('game-container');
+
+  // Motivasyon Sözleri
+  const messages = [
+    "Harika gidiyorsun!",
+    "Biraz daha sabır...",
+    "Az kaldı!",
+    "Emek olmadan yemek olmaz!",
+    "Çatlıyor, devam et!",
+    "İşte bilimsel azim!"
+  ];
+
+  /* 🚀 BAŞLATMA */
+  function startGame() {
+    overlay.style.display = 'none';
+    level = 1;
+    totalClicks = 0;
+    setupLevel();
+  }
+
+  function setupLevel() {
+    isBroken = false;
+    // Seviye arttıkça taş sertleşir
+    maxHp = Math.floor(20 * Math.pow(1.3, level - 1));
+    currentHp = maxHp;
+    
+    // UI Sıfırla
+    barEl.style.width = '0%';
+    rockEl.style.opacity = '1';
+    rockEl.style.transform = 'scale(1)';
+    mineralEl.classList.remove('revealed');
+    msgEl.style.opacity = '0';
+    
+    // Her 5 levelde bir elmas, yoksa radyum (yeşil kalp)
+    mineralEl.innerText = (level % 5 === 0) ? '💎' : '💚';
+    rockEl.innerText = (level % 5 === 0) ? '🏔️' : '🪨';
+  }
+
+  /* ⛏️ TIKLAMA OLAYI */
+  function hit(e) {
+    if (isBroken) return; // Zaten kırıldıysa işlem yapma
+
+    playSound('hit');
+    totalClicks++;
+    currentHp--;
+    clicksEl.innerText = totalClicks;
+
+    // Görsel Efektler
+    createParticles(e.clientX, e.clientY);
+    
+    // Kayanın küçülmesi (Yıpranma hissi)
+    const scale = 0.5 + (0.5 * (currentHp / maxHp));
+    rockEl.style.transform = `scale(${scale})`;
+
+    // İlerleme Barı
+    const percent = ((maxHp - currentHp) / maxHp) * 100;
+    barEl.style.width = percent + '%';
+
+    // Rastgele Mesaj Göster
+    if (Math.random() > 0.8) {
+      showMotivation();
+    }
+
+    // Kırıldı mı?
+    if (currentHp <= 0) {
+      breakRock();
+    }
+  }
+
+  /* 💥 TAŞ KIRILMA VE BAŞARI */
+  function breakRock() {
+    isBroken = true;
+    playSound('success');
+    
+    // Efektler
+    rockEl.style.opacity = '0'; // Kaya kaybolur
+    mineralEl.classList.add('revealed'); // Cevher parlar
+    msgEl.innerText = "BAŞARDIN! İşte azmin zaferi.";
+    msgEl.style.opacity = '1';
+    msgEl.style.color = '#00e676';
+
+    // Seviye Atlama
+    setTimeout(() => {
+      level++;
+      levelEl.innerText = level;
+      
+      // Hızlı geçiş efekti
+      mineralEl.classList.remove('revealed');
+      msgEl.style.opacity = '0';
+      
+      setupLevel();
+    }, 2000); // 2 saniye kutlama süresi
+  }
+
+  /* ✨ PARTİKÜL SİSTEMİ (Toz Efekti) */
+  function createParticles(x, y) {
+    for(let i=0; i<5; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      
+      // Fare konumuna göre yerleştir
+      // (Container position: relative olduğu için offset hesaplaması basitleştirildi)
+      p.style.left = (x) + 'px';
+      p.style.top = (y) + 'px';
+      // Sayfa koordinatlarını düzeltmek gerekebilir, basitlik için fixed gibi davranır
+      // Ama burada CSS animasyon translate kullanıyoruz.
+      
+      // Rastgele yön
+      const tx = (Math.random() - 0.5) * 100 + 'px';
+      const ty = (Math.random() - 0.5) * 100 + 'px';
+      
+      p.style.setProperty('--tx', tx);
+      p.style.setProperty('--ty', ty);
+      
+      document.body.appendChild(p); // Body'e ekle ki container overflow'una takılmasın
+      
+      setTimeout(() => p.remove(), 600);
+    }
+  }
+
+  function showMotivation() {
+    msgEl.innerText = messages[Math.floor(Math.random() * messages.length)];
+    msgEl.style.opacity = '1';
+    msgEl.style.color = '#b0bec5';
+    setTimeout(() => msgEl.style.opacity = '0', 1000);
+  }
+
+</script>
+
+</body>
+</html>
